@@ -70,9 +70,15 @@ export function useQuizNavigation({
   useEffect(() => {
     if (storageKey && typeof window !== 'undefined' && currentPage > 0) {
       localStorage.setItem(storageKey, currentPage.toString());
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [currentPage, storageKey]);
+
+  useEffect(() => {
+  const raf = requestAnimationFrame(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  return () => cancelAnimationFrame(raf);
+}, [currentPage]);
 
   const canGoPrev = currentPage > 1;
   const canGoNext = currentPage < totalPages;
