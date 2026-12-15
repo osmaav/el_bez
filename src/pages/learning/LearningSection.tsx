@@ -89,6 +89,8 @@ export function LearningSection() {
   // Применяем фильтр к вопросам
   const filteredQuestions = useMemo(() => {
     if (!isFilterActive) return questions;
+    
+  const pageQuestionCount = quizState.currentQuestions.length || QUESTIONS_PER_SESSION;
 
     const questionStats = statisticsService.getQuestionStats(currentSection);
 
@@ -162,6 +164,7 @@ export function LearningSection() {
     userId: user?.id,
     saveProgress,
     questionsPerPage: QUESTIONS_PER_SESSION,
+    isLoaded,
   });
 
   // Хук глобального прогресса
@@ -295,10 +298,10 @@ export function LearningSection() {
             currentPage={currentPage}
             totalPages={displayTotalPages}
             stats={stats}
-            totalQuestions={QUESTIONS_PER_SESSION}
+            totalQuestions={pageQuestionCount}
             onSaveToPDF={handleSaveToPDF}
             onReset={handleReset}
-            onNextPage={nextPage}
+            onNextPage={handleResultsNextPage}
           />
 
           {/* Кнопка завершения сессии */}
@@ -309,9 +312,9 @@ export function LearningSection() {
                   <Trophy className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
                   <h3 className="text-xl font-bold text-slate-900 mb-2">
                     Все вопросы пройдены!
-                  </h3>
+                  </h3> 
                   <p className="text-slate-600 mb-6">
-                    Ваш результат: {stats.correct} из {QUESTIONS_PER_SESSION} правильных ответов
+                    Ваш результат: {stats.correct} из {pageQuestionCount} правильных ответов
                   </p>
                   <div className="flex justify-center gap-4">
                     <Button onClick={handleReset} size="lg" className="gap-2">
