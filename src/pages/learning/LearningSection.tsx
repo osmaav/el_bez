@@ -63,6 +63,7 @@ export function LearningSection() {
     title: '',
     description: ''
   });
+  const [resetCounter, setResetCounter] = useState(0);
 
   // === ХУКИ ===
 
@@ -138,6 +139,12 @@ export function LearningSection() {
     isLoaded,
   });
 
+    // Ключ сессии для SessionTracker: страница + состав вопросов + сбросы
+  const sessionKey = useMemo(
+    () => `${currentPage}:${quizState.questionIds?.join(',') ?? ''}#${resetCounter}`,
+    [currentPage, quizState.questionIds, resetCounter],
+  );
+
   // Фактическое число вопросов текущей страницы (фильтр/последняя страница)
   const pageQuestionCount = quizState.currentQuestions.length || QUESTIONS_PER_SESSION;
 
@@ -145,7 +152,7 @@ export function LearningSection() {
   const {
     sessionTrackerRef,
     handleAnswerWithTracking,
-    cancelSession,
+    finishSession,
   } = useSessionTracker({
     currentSection,
     currentQuestions: quizState.currentQuestions,
@@ -153,6 +160,7 @@ export function LearningSection() {
     shuffledAnswers: quizState.shuffledAnswers,
     questions,
     onAnswerSelect: handleAnswerSelect,
+    sessionKey,
   });
 
   // Хук сохранения прогресса
@@ -207,12 +215,15 @@ export function LearningSection() {
 
   const confirmReset = useCallback(() => {
     setShowResetConfirm(false);
+    // Сохраняем результат текущей сессии в статистику до сброса
+    finishSession();
     clearProgress();
     resetPage();
     resetQuiz();
-    cancelSession();
+    // Новый SessionTracker для следующей сессии
+    setResetCounter(c => c + 1);
     success('Прогресс сброшен', 'Все ответы очищены');
-  }, [clearProgress, resetPage, resetQuiz, cancelSession, success]);
+  }, [finishSession, clearProgress, resetPage, resetQuiz, success]);
 
   // Переход на следующую страницу из блока результатов с прокруткой к началу
   const handleResultsNextPage = useCallback(() => {
