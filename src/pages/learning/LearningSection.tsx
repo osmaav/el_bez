@@ -3,7 +3,7 @@
  * 
  * @description Пошаговое изучение вопросов по 10 на странице с сохранением прогресса
  * @author el-bez Team
- * @version 2.0.0 (Refactored)
+ * @version 3.0.0 (Refactored)
  */
 
 import { useState, useCallback, useMemo } from 'react';
@@ -166,8 +166,10 @@ export function LearningSection() {
 
   // Хук глобального прогресса
   const globalProgress = useLearningGlobalProgress({
-    savedStates: savedStates as Record<number, { userAnswers: (number | null)[] }>,
+    savedStates,
     filteredQuestions,
+    questions,
+    questionsPerPage: QUESTIONS_PER_SESSION,
   });
 
   // Сохранение в PDF
