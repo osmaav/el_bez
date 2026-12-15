@@ -20,7 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
-      // Отключаем строгое правило set-state-in-effect для случаев инициализации и сброса
+      // Отключаем строгое правило set-state-in-effect для случаев инициализации и сброса.
+      // Правило существует только в eslint-plugin-react-hooks 7.0.x (зафиксирован в package.json);
+      // при апгрейде до 7.1+ эту строку нужно удалить — правило там вынесено из плагина.
       'react-hooks/set-state-in-effect': 'off',
     },
   },
