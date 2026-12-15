@@ -14,7 +14,7 @@ export interface QuestionHeaderProps {
   /** ID вопроса */
   questionId: number;
   /** ID билета */
-  ticketId: number;
+  //ticketId: number;
   /** Правильно ли отвечено */
   isCorrect?: boolean;
   /** Дан ли ответ */
@@ -23,7 +23,7 @@ export interface QuestionHeaderProps {
 
 export function QuestionHeader({
   questionId,
-  ticketId,
+  //ticketId,
   isCorrect,
   isAnswered,
 }: QuestionHeaderProps) {
@@ -32,9 +32,9 @@ export function QuestionHeader({
       <div className="flex items-start justify-between">
         <h3 className="mt-0.5 font-medium">Вопрос {questionId}</h3>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-0 whitespace-normal">
+          {/* <Badge variant="outline" className="border-0 whitespace-normal">
             Билет №{ticketId}
-          </Badge>
+          </Badge> */}
           {isAnswered && (
             isCorrect
               ? <CheckCircle2 className="w-5 h-5 text-green-600" />
