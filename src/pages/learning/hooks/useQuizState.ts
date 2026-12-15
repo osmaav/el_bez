@@ -40,7 +40,7 @@ interface UseQuizStateReturn {
   quizState: QuizState;
   stats: ReturnType<typeof useQuizStats>;
   handleAnswerSelect: (questionIndex: number, answerIndex: number | number[]) => void;
-  resetQuiz: () => void;
+  resetQuiz: () => QuizState;
   setQuizState: (state: QuizState) => void;
   showSources: Record<number, boolean>;
   toggleSource: (questionIndex: number) => void;
@@ -204,7 +204,8 @@ export function useQuizState({
     });
   }, []);
 
-  const resetQuiz = useCallback(() => {
+  // Сброс викторины
+  const resetQuiz = useCallback((): QuizState => {
     const startIndex = (currentPage - 1) * questionsPerPage;
     const selected = questions
       .slice(startIndex, startIndex + questionsPerPage)
@@ -217,15 +218,17 @@ export function useQuizState({
       return shuffleArray([...Array(answerCount).keys()]);
     });
 
-    initKeyRef.current = `${currentPage}:${currentQuestionIds.join(',')}`;
-
-    setQuizStateState({
+    const newState: QuizState = {
       currentQuestions: selected,
       shuffledAnswers,
       userAnswers: new Array(selected.length).fill(null),
       isComplete: false,
       questionIds: currentQuestionIds,
-    });
+    };
+
+    initKeyRef.current = `${currentPage}:${currentQuestionIds.join(',')}`;
+    setQuizStateState(newState);
+    return newState;
   }, [questions, currentPage, questionsPerPage]);
 
   return {

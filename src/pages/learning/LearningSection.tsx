@@ -213,6 +213,27 @@ export function LearningSection() {
     setShowResetConfirm(true);
   }, []);
 
+  // Сброс ответов только текущей страницы (кнопка «Сброс» в навбаре)
+  const handlePageReset = useCallback(() => {
+    const newState = resetQuiz();
+
+    // Перезаписываем снимок текущей страницы очищенным состоянием,
+    // иначе при перезагрузке ответы восстановятся из хранилища
+    saveProgress(currentPage, {
+      userAnswers: newState.userAnswers,
+      shuffledAnswers: newState.shuffledAnswers,
+      isComplete: false,
+      questionIds: newState.questionIds ?? [],
+    });
+
+    // Ответы страницы уже записаны трекером — фиксируем сессию в статистике,
+    // новый SessionTracker создастся по изменённому sessionKey
+    finishSession();
+    setResetCounter(c => c + 1);
+
+    success('Страница сброшена', 'Ответы текущей страницы очищены');
+  }, [resetQuiz, saveProgress, currentPage, finishSession, success]);
+
   const confirmReset = useCallback(() => {
     setShowResetConfirm(false);
     // Сохраняем результат текущей сессии в статистику до сброса
@@ -296,7 +317,7 @@ export function LearningSection() {
             stats={stats}
             globalProgress={globalProgress}
             isFilterActive={isFilterActive}
-            onReset={handleReset}
+            onReset={handlePageReset}
             onFilterClick={handleFilterClick}
             onPrevPage={prevPage}
             onNextPage={nextPage}
