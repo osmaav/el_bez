@@ -52,7 +52,7 @@ export function useQuizState({
   currentPage,
   isLoaded = true,
 }: UseQuizStateOptions): UseQuizStateReturn {
-  const { showSources, toggleSource } = useAnswerSources();
+  const { showSources, toggleSource, hideAllSources } = useAnswerSources();
 
   const [quizState, setQuizStateState] = useState<QuizState>({
     currentQuestions: [],
@@ -71,6 +71,8 @@ export function useQuizState({
   // Инициализация вопросов
   const initializeQuestions = useCallback(() => {
     if (questions.length === 0 || !isLoaded) return;
+
+    hideAllSources();
 
     const startIndex = (currentPage - 1) * questionsPerPage;
     const selected = questions
@@ -143,7 +145,7 @@ export function useQuizState({
       isComplete: false,
       questionIds: currentQuestionIds,
     });
-  }, [questions, currentPage, questionsPerPage, isLoaded, savedStates]);
+  }, [questions, currentPage, questionsPerPage, isLoaded, savedStates, hideAllSources]);
 
   useEffect(() => {
     initializeQuestions();
