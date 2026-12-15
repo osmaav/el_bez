@@ -245,22 +245,31 @@ describe('useLearningProgressSave', () => {
   });
 
   describe('Вычисление страницы', () => {
-    it('должен использовать currentPage если первый вопрос не загружен', () => {
+      it('должен использовать currentPage как ключ страницы (корректно при активном фильтре)', () => {
       const saveProgress = createMockSaveProgress();
 
+      const questionsWithIds: Question[] = [
+        { ...mockQuestions[0], id: 21 },
+        { ...mockQuestions[1], id: 22 },
+      ];
+
       renderHook(() => useLearningProgressSave({
-        currentQuestions: [],
-        userAnswers: [],
-        shuffledAnswers: [],
+        currentQuestions: questionsWithIds,
+        userAnswers: [0, 1],
+        shuffledAnswers: [[0, 1, 2], [0, 1, 2]],
         isComplete: false,
-        currentPage: 3,
+        currentPage: 1,
         userId: 'test-user',
         saveProgress,
         questionsPerPage: 10,
       }));
 
-      // Не должно сохранять если нет вопросов
-      expect(saveProgress).not.toHaveBeenCalled();
+      // Проматываем debounce
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(saveProgress).toHaveBeenCalledWith(1, expect.any(Object));
     });
 
     it('должен вычислять страницу на основе ID первого вопроса', () => {
