@@ -207,7 +207,43 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [examResults, setExamResults] = useState<Record<number, boolean>>({});
   const [isExamFinished, setIsExamFinished] = useState(false);
 
-  // Загрузка вопросов при изменении раздела
+  // Генерация билетов из данных с учётом поля ticket
+  const generateTicketsFromData = (questions: Question[], rawQuestions: Question[]) => {
+    // console.log('🔵 Генерация билетов, вопросов:', questions.length, 'сырых:', rawQuestions.length);
+    const ticketMap = new Map<number, Question[]>();
+
+    // Группируем вопросы по номеру билета
+    rawQuestions.forEach((rawQ, index) => {
+      const ticketId = rawQ.ticket;
+      if (ticketId) {
+        const question = questions[index];
+        if (!ticketMap.has(ticketId)) {
+          ticketMap.set(ticketId, []);
+        }
+        ticketMap.get(ticketId)!.push(question);
+      }
+    });
+
+    // console.log('🔵 Уникальных билетов:', ticketMap.size);
+
+    // Преобразуем карту в массив билетов
+    const newTickets: Ticket[] = [];
+    ticketMap.forEach((questions, ticketId) => {
+      newTickets.push({
+        id: ticketId,
+        questions: questions.sort((a, b) => a.id - b.id)
+      });
+    });
+
+    // Сортируем билеты по ID
+    newTickets.sort((a, b) => a.id - b.id);
+
+    // console.log('🔵 Сгенерировано билетов:', newTickets.length);
+    // console.log('🔵 Первый билет:', newTickets[0]?.questions.length, 'вопросов');
+    setTickets(newTickets);
+  };
+
+    // Загрузка вопросов при изменении раздела
   useEffect(() => {
     const loadQuestions = async () => {
       try {
@@ -254,42 +290,6 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
     loadQuestions();
   }, [currentSection, user]);
-
-  // Генерация билетов из данных с учётом поля ticket
-  const generateTicketsFromData = (questions: Question[], rawQuestions: Question[]) => {
-    // console.log('🔵 Генерация билетов, вопросов:', questions.length, 'сырых:', rawQuestions.length);
-    const ticketMap = new Map<number, Question[]>();
-
-    // Группируем вопросы по номеру билета
-    rawQuestions.forEach((rawQ, index) => {
-      const ticketId = rawQ.ticket;
-      if (ticketId) {
-        const question = questions[index];
-        if (!ticketMap.has(ticketId)) {
-          ticketMap.set(ticketId, []);
-        }
-        ticketMap.get(ticketId)!.push(question);
-      }
-    });
-
-    // console.log('🔵 Уникальных билетов:', ticketMap.size);
-
-    // Преобразуем карту в массив билетов
-    const newTickets: Ticket[] = [];
-    ticketMap.forEach((questions, ticketId) => {
-      newTickets.push({
-        id: ticketId,
-        questions: questions.sort((a, b) => a.id - b.id)
-      });
-    });
-
-    // Сортируем билеты по ID
-    newTickets.sort((a, b) => a.id - b.id);
-
-    // console.log('🔵 Сгенерировано билетов:', newTickets.length);
-    // console.log('🔵 Первый билет:', newTickets[0]?.questions.length, 'вопросов');
-    setTickets(newTickets);
-  };
 
   // Тренажер функции
   const startTrainer = useCallback((questionCount: number = 50, questionsPool?: Question[]) => {
