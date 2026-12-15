@@ -1,41 +1,34 @@
 /**
- * useLearningProgressSave - Хук для сохранения прогресса обучения
- * 
- * @description Автоматическое сохранение прогресса при изменении ответов
- * @author el-bez Team
- * @version 2.0.0 (Исправление бесконечного цикла)
+ * useLearningProgressSave — сохранение прогресса обучения
+ *
+ * @description Пишет состояние страницы только после загрузки прогресса
+ * и только для непустого набора вопросов: исключает затирание сохранённых
+ * ответов пустым состоянием при маунте/перезагрузке. Дедуплицирует записи.
+ * @version 3.0.0
  */
 
-import { useEffect, useRef, useMemo } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Question } from '@/types';
 
-interface UseLearningProgressSaveOptions {
-  /** Текущие вопросы */
-  currentQuestions: Question[];
-  /** Ответы пользователя */
+export interface SavedPagePayload {
   userAnswers: (number | number[] | null)[];
-  /** Перемешанные ответы */
   shuffledAnswers: number[][];
-  /** Статус завершения */
   isComplete: boolean;
-  /** Текущая страница */
-  currentPage: number;
-  /** ID пользователя */
-  userId?: string;
-  /** Функция сохранения */
-  saveProgress: (page: number, state: {
-    userAnswers: (number | number[] | null)[];
-    shuffledAnswers: number[][];
-    isComplete: boolean;
-    questionIds: number[];
-  }) => Promise<void>;
-  /** Количество вопросов на странице */
-  questionsPerPage: number;
+  questionIds: number[];
 }
 
-/**
- * Хук для автоматического сохранения прогресса обучения
- */
+interface UseLearningProgressSaveOptions {
+  currentQuestions: Question[];
+  userAnswers: (number | number[] | null)[];
+  shuffledAnswers: number[][];
+  isComplete: boolean;
+  currentPage: number;
+  userId?: string;
+  saveProgress: (page: number, state: SavedPagePayload) => void;
+  questionsPerPage: number;
+  isLoaded: boolean;
+}
+
 export function useLearningProgressSave({
   currentQuestions,
   userAnswers,
@@ -45,73 +38,40 @@ export function useLearningProgressSave({
   userId,
   saveProgress,
   questionsPerPage,
+  isLoaded,
 }: UseLearningProgressSaveOptions): void {
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevAnswersRef = useRef<string>('');
+  const lastSavedRef = useRef<Map<number, string>>(new Map());
 
-  // Мемоизация ответов для сравнения
-  const answersString = useMemo(
-    () => JSON.stringify({
+  useEffect(() => {
+    // Прогресс ещё не загружен — писать нечего и нельзя
+    if (!isLoaded) return;
+    // Пустое/неинициализированное состояние не сохраняем
+    if (currentQuestions.length === 0) return;
+    if (userAnswers.length !== currentQuestions.length) return;
+    if (shuffledAnswers.length !== currentQuestions.length) return;
+
+    const payload: SavedPagePayload = {
       userAnswers,
       shuffledAnswers,
       isComplete,
-    }),
-    [userAnswers, shuffledAnswers, isComplete]
-  );
-
-  useEffect(() => {
-    if (currentQuestions.length === 0) return;
-
-    const hasUserAnswers = userAnswers.some(a => a !== null);
-    if (!hasUserAnswers) return;
-
-    // Не сохраняем если ответы не изменились
-    if (answersString === prevAnswersRef.current) {
-      return;
-    }
-
-    prevAnswersRef.current = answersString;
-
-    // Очищаем предыдущий таймер
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    // Вычисляем актуальный номер страницы на основе ID первого вопроса
-    const firstQuestion = currentQuestions[0];
-    const actualPage = firstQuestion ? Math.ceil(firstQuestion.id / questionsPerPage) : currentPage;
-
-    console.log('💾 [useLearningProgressSave] Сохранение прогресса:', {
-      page: actualPage,
-      currentPage,
-      hasUserAnswers,
-      userId: userId || 'anonymous',
-    });
-
-    // Сохраняем с задержкой (debounce 500ms)
-    saveTimeoutRef.current = setTimeout(() => {
-      saveProgress(actualPage, {
-        userAnswers,
-        shuffledAnswers,
-        isComplete,
-        questionIds: currentQuestions.map(q => q.id),
-      }).catch(console.error);
-    }, 500);
-
-    // Очистка таймера при размонтировании
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+      questionIds: currentQuestions.map(q => q.id),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    const serialized = JSON.stringify(payload);
+    if (lastSavedRef.current.get(currentPage) === serialized) return;
+    lastSavedRef.current.set(currentPage, serialized);
+
+    saveProgress(currentPage, payload);
   }, [
-    currentQuestions.length,
+    isLoaded,
+    currentQuestions,
+    userAnswers,
+    shuffledAnswers,
+    isComplete,
     currentPage,
     userId,
-    questionsPerPage,
     saveProgress,
-    answersString,
+    questionsPerPage,
   ]);
 }
 
