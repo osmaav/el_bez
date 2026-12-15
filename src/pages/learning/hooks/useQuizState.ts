@@ -72,8 +72,6 @@ export function useQuizState({
   const initializeQuestions = useCallback(() => {
     if (questions.length === 0 || !isLoaded) return;
 
-    hideAllSources();
-
     const startIndex = (currentPage - 1) * questionsPerPage;
     const selected = questions
       .slice(startIndex, startIndex + questionsPerPage)
@@ -145,11 +143,16 @@ export function useQuizState({
       isComplete: false,
       questionIds: currentQuestionIds,
     });
-  }, [questions, currentPage, questionsPerPage, isLoaded, savedStates, hideAllSources]);
+  }, [questions, currentPage, questionsPerPage, isLoaded, savedStates]);
 
   useEffect(() => {
     initializeQuestions();
   }, [initializeQuestions]);
+
+  // Сбрасываем отображение источников ТОЛЬКО при смене страницы
+  useEffect(() => {
+    hideAllSources();
+  }, [currentPage, hideAllSources]);
 
   // Обработка выбора ответа
   const handleAnswerSelect = useCallback((questionIndex: number, answerIndex: number | number[]) => {
