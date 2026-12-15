@@ -7,7 +7,7 @@
  */
 
 import { CardHeader } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+// import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, XCircle } from 'lucide-react';
 
 export interface QuestionHeaderProps {
