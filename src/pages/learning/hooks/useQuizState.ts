@@ -2,8 +2,9 @@
  * useQuizState — хук для управления состоянием викторины
  *
  * @description savedStates — только seed при смене страницы/набора вопросов.
- * Поддерживает legacy-снимки без questionIds (позиционное восстановление).
- * @version 4.1.0
+ * Снимок ищется по ID вопросов среди всех страниц (ключ страницы мог отличаться
+ * при сохранении с фильтром), поддержка legacy-снимков без questionIds.
+ * @version 4.2.0
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
@@ -43,6 +44,26 @@ interface UseQuizStateReturn {
   setQuizState: (state: QuizState) => void;
   showSources: Record<number, boolean>;
   toggleSource: (questionIndex: number) => void;
+}
+
+/** Поиск снимка по составу вопросов: точное совпадение ID, затем надмножество */
+function findSavedByQuestions(
+  states: Record<number, QuestionState> | undefined,
+  ids: number[],
+): QuestionState | undefined {
+  if (!states) return undefined;
+  const pages = Object.keys(states).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  let superset: QuestionState | undefined;
+  for (const page of pages) {
+    const state = states[page];
+    const savedIds = state?.questionIds;
+    if (!savedIds || savedIds.length === 0) continue;
+    if (savedIds.length === ids.length && savedIds.every((id, idx) => id === ids[idx])) {
+      return state;
+    }
+    if (ids.every(id => savedIds.includes(id))) superset = state;
+  }
+  return superset;
 }
 
 export function useQuizState({
@@ -88,7 +109,8 @@ export function useQuizState({
     if (initKeyRef.current === initKey) return;
     initKeyRef.current = initKey;
 
-    const savedState = savedStatesRef.current?.[currentPage];
+    const states = savedStatesRef.current;
+    const savedState = findSavedByQuestions(states, currentQuestionIds) ?? states?.[currentPage];
 
     if (savedState) {
       const savedIds = savedState.questionIds;
