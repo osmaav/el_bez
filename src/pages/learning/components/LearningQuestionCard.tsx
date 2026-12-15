@@ -63,7 +63,7 @@ export function LearningQuestionCard({
     <Card className="overflow-hidden gap-2 py-2">
       <QuestionHeader
         questionId={question.id}
-        ticketId={question.ticket}
+        //ticketId={question.ticket}
         isCorrect={isCorrect}
         isAnswered={isAnswered}
       />
