@@ -139,14 +139,14 @@ export function LearningSection() {
     isLoaded,
   });
 
-    // Ключ сессии для SessionTracker: страница + состав вопросов + сбросы
-  const sessionKey = useMemo(
-    () => `${currentPage}:${quizState.questionIds?.join(',') ?? ''}#${resetCounter}`,
-    [currentPage, quizState.questionIds, resetCounter],
-  );
-
   // Фактическое число вопросов текущей страницы (фильтр/последняя страница)
   const pageQuestionCount = quizState.currentQuestions.length || QUESTIONS_PER_SESSION;
+
+  // Ключ захода: раздел + сбросы, без страницы
+  const sessionKey = useMemo(
+    () => `${currentSection}#${resetCounter}`,
+    [currentSection, resetCounter],
+  );
 
   // Хук SessionTracker
   const {
@@ -214,26 +214,17 @@ export function LearningSection() {
     setShowResetConfirm(true);
   }, []);
 
-  // Сброс ответов только текущей страницы (кнопка «Сброс» в навбаре)
+  // «Сброс» навбара: только текущая страница, заход статистики не прерывается
   const handlePageReset = useCallback(() => {
     const newState = resetQuiz();
-
-    // Перезаписываем снимок текущей страницы очищенным состоянием,
-    // иначе при перезагрузке ответы восстановятся из хранилища
     saveProgress(currentPage, {
       userAnswers: newState.userAnswers,
       shuffledAnswers: newState.shuffledAnswers,
       isComplete: false,
       questionIds: newState.questionIds ?? [],
     });
-
-    // Ответы страницы уже записаны трекером — фиксируем сессию в статистике,
-    // новый SessionTracker создастся по изменённому sessionKey
-    finishSession();
-    setResetCounter(c => c + 1);
-
     success('Страница сброшена', 'Ответы текущей страницы очищены');
-  }, [resetQuiz, saveProgress, currentPage, finishSession, success]);
+  }, [resetQuiz, saveProgress, currentPage, success]);
 
   const confirmReset = useCallback(() => {
     setShowResetConfirm(false);

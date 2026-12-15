@@ -7,6 +7,7 @@
  */
 
 import type { ComponentType } from 'react';
+import type { QuestionAttempt } from '../question/types';
 
 /**
  * Тип раздела (код из нормативных документов)
@@ -58,14 +59,30 @@ export interface SectionGroup {
 /**
  * Статистика раздела
  */
+export interface SessionStats {
+  sessionId: string;
+  section: SectionType;
+  mode: 'learning' | 'trainer' | 'exam';
+  startTime: number;
+  endTime: number;
+  totalQuestions: number;
+  correctAnswers: number;
+  incorrectAnswers: number;
+  accuracy: number;
+  avgTimePerQuestion: number;
+  /** Чистое время ответов, сек (без простоев > 5 минут) */
+  activeSeconds?: number;
+  questions: QuestionAttempt[];
+}
+
 export interface SectionStats {
   section: SectionType;
   totalAttempts: number;
   correctAnswers: number;
   incorrectAnswers: number;
   accuracy: number;
-  lastAttempt?: number;
-  bestScore?: number;
   totalTimeSpent: number;
-  weakTopics: number[]; // ticket IDs с низкой точностью
+  weakTopics: number[];
+  bestScore?: number;
+  lastAttempt?: number;
 }

@@ -6,25 +6,7 @@
  * @version 1.0.0
  */
 
-import type { SectionType } from '../section/types';
-import type { QuestionAttempt } from '../question/types';
-
-/**
- * Статистика сессии
- */
-export interface SessionStats {
-  sessionId: string;
-  section: SectionType;
-  mode: 'learning' | 'trainer' | 'exam';
-  startTime: number;
-  endTime: number;
-  totalQuestions: number;
-  correctAnswers: number;
-  incorrectAnswers: number;
-  accuracy: number;
-  avgTimePerQuestion: number;
-  questions: QuestionAttempt[];
-}
+import type { SectionType, SessionStats } from '../section/types';
 
 /**
  * Статистика пользователя

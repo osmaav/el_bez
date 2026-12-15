@@ -11,6 +11,7 @@ export type {
   SectionInfo,
   SectionGroup,
   SectionStats,
+  SessionStats,
 } from '@/entities/section/types';
 
 export type {
@@ -29,7 +30,6 @@ export type {
 } from '@/entities/user/types';
 
 export type {
-  SessionStats,
   UserStatistics,
   DailyActivity,
 } from '@/entities/statistics/types';

@@ -1,11 +1,10 @@
 /**
  * useSessionTracker - Хук для работы с SessionTracker в обучении
  *
- * @description Управление SessionTracker: создание по ключу сессии,
- * запись ответов, завершение сессии с записью в статистику.
- * finishSession() сохраняет сессию, если в ней есть хотя бы один ответ,
- * иначе отменяет — пустые сессии в статистику не попадают.
- * @version 2.0.0
+ * @description Одна сессия = один непрерывный заход раздела:
+ * трекер живёт между страницами, завершается на «Завершить», сбросах,
+ * смене раздела и размонтировании вкладки.
+ * @version 3.0.0
  */
 
 import { useRef, useEffect, useCallback } from 'react';
@@ -13,30 +12,20 @@ import type { Question, SectionType } from '@/types';
 import { SessionTracker } from '@/services/statisticsService';
 
 interface UseSessionTrackerOptions {
-  /** Текущий раздел */
   currentSection: SectionType;
-  /** Вопросы текущей страницы */
   currentQuestions: Question[];
-  /** Ответы пользователя */
   userAnswers: (number | number[] | null)[];
-  /** Перемешанные ответы */
   shuffledAnswers: number[][];
-  /** Доступные вопросы */
   questions: Question[];
-  /** Базовый обработчик выбора ответа */
   onAnswerSelect: (questionIndex: number, answerIndex: number | number[]) => void;
-  /** Ключ сессии: страница + ID вопросов + счётчик сбросов */
+  /** Ключ захода: раздел + счётчик сбросов (без страницы) */
   sessionKey: string;
 }
 
 interface UseSessionTrackerReturn {
-  /** SessionTracker ref */
   sessionTrackerRef: React.MutableRefObject<SessionTracker | null>;
-  /** Обработчик записи ответа с трекингом */
   handleAnswerWithTracking: (questionIndex: number, answerIndex: number | number[]) => void;
-  /** Завершение сессии с записью в статистику (пустая сессия отменяется) */
   finishSession: () => void;
-  /** Отмена сессии без записи */
   cancelSession: () => void;
 }
 
@@ -52,21 +41,11 @@ export function useSessionTracker({
   const sessionTrackerRef = useRef<SessionTracker | null>(null);
   const lastKeyRef = useRef<string | null>(null);
 
-  // Новый SessionTracker на каждую сессию (страница / сброс)
-  useEffect(() => {
-    if (!sessionKey || questions.length === 0) return;
-    if (lastKeyRef.current === sessionKey) return;
-    lastKeyRef.current = sessionKey;
-    sessionTrackerRef.current = new SessionTracker(currentSection, 'learning');
-  }, [sessionKey, currentSection, questions.length]);
-
-  // Завершение сессии: пишем в статистику только непустую сессию
-  const finishSession = useCallback(() => {
+  const closeTracker = useCallback((mode: 'finish' | 'cancel') => {
     const tracker = sessionTrackerRef.current;
     if (!tracker) return;
-
     const stats = tracker.getStats();
-    if (stats && stats.totalQuestions > 0) {
+    if (mode === 'finish' && stats && stats.totalQuestions > 0) {
       tracker.finish();
     } else {
       tracker.cancel();
@@ -74,15 +53,28 @@ export function useSessionTracker({
     sessionTrackerRef.current = null;
   }, []);
 
-  // Отмена сессии без записи
-  const cancelSession = useCallback(() => {
-    if (sessionTrackerRef.current) {
-      sessionTrackerRef.current.cancel();
-      sessionTrackerRef.current = null;
-    }
-  }, []);
+  // Один трекер на заход: смена ключа (раздел/сброс) закрывает старый
+  useEffect(() => {
+    if (!sessionKey || questions.length === 0) return;
+    if (lastKeyRef.current === sessionKey) return;
+    lastKeyRef.current = sessionKey;
+    closeTracker('finish');
+    sessionTrackerRef.current = new SessionTracker(currentSection, 'learning');
+  }, [sessionKey, currentSection, questions.length, closeTracker]);
 
-  // Запись ответа в SessionTracker
+  // Уход с вкладки: фиксируем заход в статистике
+  useEffect(() => () => {
+    closeTracker('finish');
+  }, [closeTracker]);
+
+  const finishSession = useCallback(() => {
+    closeTracker('finish');
+  }, [closeTracker]);
+
+  const cancelSession = useCallback(() => {
+    closeTracker('cancel');
+  }, [closeTracker]);
+
   const handleAnswerWithTracking = useCallback((
     questionIndex: number,
     answerIndex: number | number[]
@@ -117,7 +109,7 @@ export function useSessionTracker({
       );
     }
 
-    // Завершение сессии если все вопросы отвечены
+    // Дозапись неполных множественных ответов при завершении страницы
     const newUserAnswers = [...userAnswers];
     newUserAnswers[questionIndex] = answerIndex;
     const allAnswered = newUserAnswers.every((a) =>
@@ -125,7 +117,6 @@ export function useSessionTracker({
     );
 
     if (allAnswered && sessionTrackerRef.current) {
-      // Дозаписываем неполные множественные ответы
       newUserAnswers.forEach((userAnswer, idx) => {
         if (userAnswer === null) return;
         const q = currentQuestions[idx];
@@ -147,10 +138,9 @@ export function useSessionTracker({
           sessionTrackerRef.current?.recordAnswer(q.id, q.ticket, shuffledIdx, correctAns, 0);
         }
       });
-
-      finishSession();
+      // Сессию НЕ завершаем: заход продолжается на следующих страницах
     }
-  }, [currentQuestions, userAnswers, shuffledAnswers, onAnswerSelect, finishSession]);
+  }, [currentQuestions, userAnswers, shuffledAnswers, onAnswerSelect]);
 
   return {
     sessionTrackerRef,

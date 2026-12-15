@@ -10,7 +10,7 @@ export { StatCard } from './StatCard';
 export type { StatCardProps } from './StatCard';
 
 export { ProgressChart } from './ProgressChart';
-export type { ProgressChartProps, ProgressChartData } from './ProgressChart';
+export type { ProgressSeriesPoint, ProgressSeriesPoint as ProgressChartData } from './ProgressChart';
 
 export { ResultsPieChart } from './ResultsPieChart';
 export type { ResultsPieChartProps } from './ResultsPieChart';

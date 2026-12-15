@@ -1,106 +1,61 @@
 /**
- * ProgressChart - График прогресса обучения
- * 
- * @description AreaChart с динамикой точности ответов
- * @author el-bez Team
- * @version 1.0.0
+ * ProgressChart — динамика точности по сессиям
+ *
+ * @description Ось X — номер сессии, подсказка показывает дату и объём;
+ * посуточная агрегация остаётся только в календаре активности.
  */
 
-import React from 'react';
-import { Line, AreaChart, Area, CartesianGrid, XAxis, YAxis, Legend } from 'recharts';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+} from 'recharts';
 
-export interface ProgressChartData {
+export interface ProgressSeriesPoint {
+  label: string;
   date: string;
   accuracy: number;
-  sessions: number;
+  totalQuestions: number;
+  mode: string;
 }
 
-export interface ProgressChartProps {
-  data: ProgressChartData[];
+function SeriesTooltip({ active, payload }: {
+  active?: boolean;
+  payload?: Array<{ payload: ProgressSeriesPoint }>;
+}) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload;
+  return (
+    <div className="bg-white border rounded px-2 py-1 text-xs shadow">
+      <p className="font-medium">Сессия {point.label} • {point.date}</p>
+      <p>Точность: {point.accuracy}%</p>
+      <p>Вопросов: {point.totalQuestions} ({point.mode})</p>
+    </div>
+  );
 }
 
-export const ProgressChart: React.FC<ProgressChartProps> = ({ data }) => {
-  const chartConfig = {
-    accuracy: {
-      label: 'Точность %',
-      color: '#3b82f6',
-    },
-    sessions: {
-      label: 'Сессии',
-      color: '#60a5fa',
-    },
-  };
-
-  if (data.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Прогресс обучения</CardTitle>
-          <CardDescription>
-            Динамика точности ответов по времени
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            Нет данных для отображения
-          </div>
-        </CardContent>
-      </Card>
-    );
+export function ProgressChart({ series }: { series: ProgressSeriesPoint[] }) {
+  if (series.length === 0) {
+    return <p className="text-sm text-slate-500">Нет данных для графика</p>;
   }
 
   return (
-    <Card className="xl:col-span-1">
-      <CardHeader>
-        <CardTitle>Прогресс обучения</CardTitle>
-        <CardDescription>
-          Динамика точности ответов по времени
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ChartContainer config={chartConfig} className="h-[300px] w-full">
-          <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="colorAccuracy" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-accuracy)" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="var(--color-accuracy)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-            <XAxis
-              dataKey="date"
-              tickFormatter={(value) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-              className="text-xs"
-            />
-            <YAxis
-              domain={[0, 100]}
-              tickFormatter={(value) => `${value}%`}
-              className="text-xs"
-            />
-            <ChartTooltip content={<ChartTooltipContent />} />
-            <Legend />
-            <Area
-              type="monotone"
-              dataKey="accuracy"
-              stroke="var(--color-accuracy)"
-              fillOpacity={1}
-              fill="url(#colorAccuracy)"
-              name="Точность %"
-            />
-            <Line
-              type="monotone"
-              dataKey="sessions"
-              stroke="var(--color-sessions)"
-              name="Сессии"
-              yAxisId="right"
-            />
-          </AreaChart>
-        </ChartContainer>
-      </CardContent>
-    </Card>
+    <ResponsiveContainer width="100%" height={280}>
+      <LineChart data={series} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+        <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} tickFormatter={v => `${v}%`} />
+        <Tooltip content={<SeriesTooltip />} />
+        <Legend formatter={() => 'Точность %'} />
+        <Line
+          type="monotone"
+          dataKey="accuracy"
+          stroke="#3b82f6"
+          strokeWidth={2}
+          dot={{ r: 3 }}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
   );
-};
+}
 
 export default ProgressChart;

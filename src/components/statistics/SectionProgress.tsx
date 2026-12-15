@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import type { SectionType, UserStatistics } from '@/types';
 import { SECTIONS } from '@/constants/sections';
+import { formatSectionId } from '@/utils/formatSectionId';
 
 export interface SectionProgressProps {
   statistics: UserStatistics;
@@ -28,7 +29,7 @@ export const SectionProgress: React.FC<SectionProgressProps> = ({ statistics }) 
       const sectionInfo = SECTIONS.find((s) => s.id === sectionId);
       return {
         id: sectionId,
-        name: sectionInfo?.name || sectionId,
+        name: sectionInfo?.name ?? formatSectionId(sectionId),
         description: sectionInfo?.description || '',
         stats,
       };

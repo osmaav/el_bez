@@ -9,14 +9,92 @@ import type {
 
 const STORAGE_KEY = 'elbez_user_statistics';
 const SESSIONS_STORAGE_KEY = 'elbez_sessions';
+export const STATS_UPDATED_EVENT = 'elbez:stats-updated';
 
-/**
- * Сервис для сбора и хранения статистики пользователя
- */
+/** Алиасы исторических ключей разделов: старое имя -> актуальное */
+const SECTION_KEY_ALIASES: Record<string, string> = {
+  'eb-1498-6': '1498-6',
+  '1498_6': '1498-6',
+  '1498.6': '1498-6',
+  'eb-1498-9': '1498-9',
+  '1498_9': '1498-9',
+  '1498.9': '1498-9',
+  // дополняйте факт-переименованиями разделов
+};
+
+/** Нормализация ключа раздела к виду '1498-6' */
+export function normalizeSectionKey(key: string): string {
+  const raw = key.trim().toLowerCase();
+  if (SECTION_KEY_ALIASES[raw]) return SECTION_KEY_ALIASES[raw];
+  return raw
+    .replace(/^eb-/, '')
+    .replace(/[._]/g, '-')
+    .replace(/-+/g, '-');
+}
+
+function mergeSectionStats(target: SectionStats, source: SectionStats): SectionStats {
+  return {
+    ...target,
+    totalAttempts: target.totalAttempts + source.totalAttempts,
+    correctAnswers: target.correctAnswers + source.correctAnswers,
+    incorrectAnswers: target.incorrectAnswers + source.incorrectAnswers,
+    totalTimeSpent: target.totalTimeSpent + source.totalTimeSpent,
+    accuracy: Math.round(
+      (target.correctAnswers + source.correctAnswers) /
+      Math.max(1, target.correctAnswers + source.correctAnswers +
+        target.incorrectAnswers + source.incorrectAnswers) * 100
+    ),
+    bestScore: Math.max(target.bestScore ?? 0, source.bestScore ?? 0) || undefined,
+    lastAttempt: Math.max(target.lastAttempt ?? 0, source.lastAttempt ?? 0) || undefined,
+    weakTopics: Array.from(new Set([...(target.weakTopics || []), ...(source.weakTopics || [])])),
+  };
+}
+
+/** Одноразовая миграция осиротевших/дублирующих ключей разделов */
+function migrateStats(stats: UserStatistics): { stats: UserStatistics; changed: boolean } {
+  let changed = false;
+
+  const normalizedSections: Record<string, SectionStats> = {};
+  Object.entries(stats.sections || {}).forEach(([key, value]) => {
+    if (!value) return;
+    const norm = normalizeSectionKey(key);
+    if (norm !== key) changed = true;
+    const withSection = { ...value, section: norm as SectionType };
+    if (normalizedSections[norm]) {
+      normalizedSections[norm] = mergeSectionStats(normalizedSections[norm], withSection);
+      changed = true;
+    } else {
+      normalizedSections[norm] = withSection;
+    }
+  });
+  stats.sections = normalizedSections as UserStatistics['sections'];
+
+  stats.sessions.forEach(session => {
+    const norm = normalizeSectionKey(session.section);
+    if (norm !== session.section) {
+      session.section = norm as SectionType;
+      session.questions.forEach(q => {
+        q.section = norm as SectionType;
+      });
+      changed = true;
+    }
+  });
+
+  return { stats, changed };
+}
+
+function notifyStatsUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(STATS_UPDATED_EVENT, { detail: { at: Date.now() } }));
+  }
+}
+
+/** Максимальный межответный интервал, считаемый «активным» временем */
+const ACTIVE_GAP_MS = 5 * 60 * 1000;
+/** Базовое время первого ответа в интервале, сек */
+const FIRST_ANSWER_BASE_SECONDS = 30;
+
 export const statisticsService = {
-  /**
-   * Инициализация статистики для нового пользователя
-   */
   initialize(userId: string): UserStatistics {
     const now = Date.now();
     const stats: UserStatistics = {
@@ -34,20 +112,23 @@ export const statisticsService = {
     return stats;
   },
 
-  /**
-   * Загрузка статистики из localStorage
-   */
   load(userId?: string): UserStatistics | null {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return null;
 
-      const stats: UserStatistics = JSON.parse(stored);
+      let stats: UserStatistics = JSON.parse(stored);
 
-      // Если передан userId и он не совпадает, инициализируем нового пользователя
       if (userId && stats.userId !== userId) {
         return this.initialize(userId);
       }
+
+      // Миграция осиротевших ключей — один раз, результат сохраняется
+      const migrated = migrateStats(stats);
+      if (migrated.changed) {
+        this.save(migrated.stats);
+      }
+      stats = migrated.stats;
 
       return stats;
     } catch (error) {
@@ -56,38 +137,27 @@ export const statisticsService = {
     }
   },
 
-  /**
-   * Сохранение статистики в localStorage
-   */
   save(stats: UserStatistics): void {
     try {
       stats.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
-      console.log('📊 [StatisticsService] Statistics saved');
     } catch (error) {
       console.error('📊 [StatisticsService] Error saving statistics:', error);
     }
   },
 
-  /**
-   * Запись сессии тестирования
-   */
   recordSession(session: SessionStats): void {
-    console.log('📊 [StatisticsService] Запись сессии:', session);
     const stats = this.load() || this.initialize('anonymous');
 
-    // Добавляем сессию
     stats.sessions.push(session);
     stats.totalSessions++;
 
-    // Обновляем общую статистику
     stats.totalQuestionsAnswered += session.totalQuestions;
     stats.totalCorrectAnswers += session.correctAnswers;
     stats.overallAccuracy = Math.round(
       (stats.totalCorrectAnswers / stats.totalQuestionsAnswered) * 100
     );
 
-    // Обновляем статистику по разделу
     const sectionStats = stats.sections[session.section] || this.createSectionStats(session.section);
     sectionStats.totalAttempts++;
     sectionStats.correctAnswers += session.correctAnswers;
@@ -95,18 +165,16 @@ export const statisticsService = {
     sectionStats.accuracy = Math.round(
       (sectionStats.correctAnswers / (sectionStats.correctAnswers + sectionStats.incorrectAnswers)) * 100
     );
-    // Обновляем время обучения (в секундах)
-    const sessionDuration = Math.round((session.endTime - session.startTime) / 1000);
+    // Чистое время ответов; fallback для старых сессий без activeSeconds
+    const sessionDuration = session.activeSeconds ?? Math.round((session.endTime - session.startTime) / 1000);
     sectionStats.totalTimeSpent += sessionDuration;
     sectionStats.lastAttempt = session.endTime;
 
-    // Обновляем слабые темы
     sectionStats.weakTopics = this.calculateWeakTopics(
       stats.sessions.filter(s => s.section === session.section),
       session.section
     );
 
-    // Обновляем лучший результат
     const sessionAccuracy = session.accuracy;
     if (!sectionStats.bestScore || sessionAccuracy > sectionStats.bestScore) {
       sectionStats.bestScore = sessionAccuracy;
@@ -115,12 +183,9 @@ export const statisticsService = {
     stats.sections[session.section] = sectionStats;
 
     this.save(stats);
-    console.log('📊 [StatisticsService] Сессия записана, общая статистика:', stats);
+    notifyStatsUpdated();
   },
 
-  /**
-   * Создание пустой статистики раздела
-   */
   createSectionStats(section: SectionType): SectionStats {
     return {
       section,
@@ -133,15 +198,11 @@ export const statisticsService = {
     };
   },
 
-  /**
-   * Расчёт слабых тем (билетов с низкой точностью)
-   */
   calculateWeakTopics(sessions: SessionStats[], section: SectionType): number[] {
     const ticketStats: Record<number, { correct: number; total: number }> = {};
 
     sessions.forEach(session => {
       if (session.section !== section) return;
-
       session.questions.forEach(q => {
         if (!ticketStats[q.ticket]) {
           ticketStats[q.ticket] = { correct: 0, total: 0 };
@@ -153,7 +214,6 @@ export const statisticsService = {
       });
     });
 
-    // Находим билеты с точностью ниже 70%
     const weakTopics: number[] = [];
     Object.entries(ticketStats).forEach(([ticketId, stats]) => {
       const accuracy = (stats.correct / stats.total) * 100;
@@ -165,19 +225,7 @@ export const statisticsService = {
     return weakTopics.sort((a, b) => a - b);
   },
 
-  /**
-   * Получение статистики по вопросам для фильтрации
-   */
-  getQuestionStats(section?: SectionType): Array<{
-    questionId: number;
-    ticket: number;
-    section: SectionType;
-    totalAttempts: number;
-    correctAnswers: number;
-    accuracy: number;
-    isKnown: boolean;
-    isWeak: boolean;
-  }> {
+  getQuestionStats(section?: SectionType) {
     const stats = this.load();
     if (!stats) return [];
 
@@ -185,7 +233,6 @@ export const statisticsService = {
       ? stats.sessions.filter(s => s.section === section)
       : stats.sessions;
 
-    // Агрегируем статистику по вопросам
     const questionMap: Record<number, {
       questionId: number;
       ticket: number;
@@ -212,7 +259,6 @@ export const statisticsService = {
       });
     });
 
-    // Преобразуем в массив с вычислением точности
     return Object.values(questionMap).map(q => {
       const accuracy = Math.round((q.correctAnswers / q.totalAttempts) * 100);
       return {
@@ -224,17 +270,7 @@ export const statisticsService = {
     }).sort((a, b) => a.accuracy - b.accuracy);
   },
 
-  /**
-   * Получение детальной статистики по слабым темам
-   */
-  getWeakTopicsStats(section?: SectionType): Array<{
-    ticket: number;
-    accuracy: number;
-    attempts: number;
-    correctAnswers: number;
-    totalAnswers: number;
-    section: SectionType;
-  }> {
+  getWeakTopicsStats(section?: SectionType) {
     const stats = this.load();
     if (!stats) return [];
 
@@ -242,13 +278,13 @@ export const statisticsService = {
       ? stats.sessions.filter(s => s.section === section)
       : stats.sessions;
 
-    // Агрегируем по билетам
     const ticketMap: Record<number, {
       ticket: number;
-      section: SectionType;
-      totalAnswers: number;
-      correctAnswers: number;
+      accuracy: number;
       attempts: number;
+      correctAnswers: number;
+      totalAnswers: number;
+      section: SectionType;
     }> = {};
 
     sessions.forEach(session => {
@@ -256,10 +292,11 @@ export const statisticsService = {
         if (!ticketMap[q.ticket]) {
           ticketMap[q.ticket] = {
             ticket: q.ticket,
-            section: q.section,
-            totalAnswers: 0,
-            correctAnswers: 0,
+            accuracy: 0,
             attempts: 0,
+            correctAnswers: 0,
+            totalAnswers: 0,
+            section: q.section,
           };
         }
         ticketMap[q.ticket].totalAnswers++;
@@ -270,8 +307,8 @@ export const statisticsService = {
       });
     });
 
-    // Фильтруем билеты с точностью < 70% и минимум 3 попытками
-    return Object.values(ticketMap)
+    return Object.entries(ticketMap)
+      .map(([id, t]) => ({ ...t, ticket: Number(id) }))
       .filter(t => {
         const accuracy = (t.correctAnswers / t.totalAnswers) * 100;
         return accuracy < 70 && t.attempts >= 3;
@@ -283,29 +320,52 @@ export const statisticsService = {
       .sort((a, b) => a.accuracy - b.accuracy);
   },
 
-  /**
-   * Получение статистики по разделу
-   */
   getSectionStats(section: SectionType): SectionStats | undefined {
     const stats = this.load();
     return stats?.sections[section];
   },
 
-  /**
-   * Получение истории сессий
-   */
+  /** Все разделы с их статистикой (для списка «Прогресс по разделам») */
+  getAllSectionStats(): Array<{ key: string; stats: SectionStats }> {
+    const stats = this.load();
+    if (!stats) return [];
+    return Object.entries(stats.sections || {})
+      .filter(([, value]) => !!value)
+      .map(([key, value]) => ({ key, stats: value as SectionStats }))
+      .sort((a, b) => (b.stats.lastAttempt ?? 0) - (a.stats.lastAttempt ?? 0));
+  },
+
   getSessions(limit: number = 10): SessionStats[] {
     const stats = this.load();
     if (!stats) return [];
-
-    return stats.sessions
+    return [...stats.sessions]
       .sort((a, b) => b.startTime - a.startTime)
       .slice(0, limit);
   },
 
-  /**
-   * Получение данных для графика активности по дням
-   */
+  /** Поточечная серия точности по последним сессиям (график прогресса) */
+  getSessionSeries(limit: number = 30): Array<{
+    label: string;
+    date: string;
+    accuracy: number;
+    totalQuestions: number;
+    mode: string;
+  }> {
+    const stats = this.load();
+    if (!stats) return [];
+
+    const ascending = [...stats.sessions].sort((a, b) => a.startTime - b.startTime);
+    const offset = Math.max(0, ascending.length - limit);
+
+    return ascending.slice(offset).map((session, idx) => ({
+      label: `#${offset + idx + 1}`,
+      date: new Date(session.startTime).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }),
+      accuracy: session.accuracy,
+      totalQuestions: session.totalQuestions,
+      mode: session.mode,
+    }));
+  },
+
   getDailyActivity(days: number = 30): DailyActivity[] {
     const stats = this.load();
     if (!stats) return [];
@@ -313,7 +373,6 @@ export const statisticsService = {
     const activityMap: Record<string, DailyActivity> = {};
     const now = new Date();
 
-    // Инициализируем последние N дней
     for (let i = days - 1; i >= 0; i--) {
       const date = new Date(now);
       date.setDate(date.getDate() - i);
@@ -326,11 +385,9 @@ export const statisticsService = {
       };
     }
 
-    // Заполняем данными из сессий
     const cutoffDate = now.getTime() - (days * 24 * 60 * 60 * 1000);
     stats.sessions.forEach(session => {
       if (session.startTime < cutoffDate) return;
-
       const dateStr = new Date(session.startTime).toISOString().split('T')[0];
       if (activityMap[dateStr]) {
         activityMap[dateStr].questionsAnswered += session.totalQuestions;
@@ -342,55 +399,12 @@ export const statisticsService = {
     return Object.values(activityMap).sort((a, b) => a.date.localeCompare(b.date));
   },
 
-  /**
-   * Получение данных для графика прогресса по времени
-   */
-  getProgressData(section?: SectionType): Array<{
-    date: string;
-    accuracy: number;
-    sessions: number;
-  }> {
-    const stats = this.load();
-    if (!stats) return [];
-
-    const sessions = section
-      ? stats.sessions.filter(s => s.section === section)
-      : stats.sessions;
-
-    // Группируем по дням
-    const dailyData: Record<string, { totalAccuracy: number; count: number }> = {};
-
-    sessions.forEach(session => {
-      const dateStr = new Date(session.startTime).toISOString().split('T')[0];
-      if (!dailyData[dateStr]) {
-        dailyData[dateStr] = { totalAccuracy: 0, count: 0 };
-      }
-      dailyData[dateStr].totalAccuracy += session.accuracy;
-      dailyData[dateStr].count++;
-    });
-
-    return Object.entries(dailyData)
-      .map(([date, data]) => ({
-        date,
-        accuracy: Math.round(data.totalAccuracy / data.count),
-        sessions: data.count,
-      }))
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-30); // Последние 30 дней
-  },
-
-  /**
-   * Очистка статистики
-   */
   clear(): void {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(SESSIONS_STORAGE_KEY);
-    console.log('📊 [StatisticsService] Statistics cleared');
+    notifyStatsUpdated();
   },
 
-  /**
-   * Экспорт статистики в JSON
-   */
   export(): string {
     const stats = this.load();
     if (!stats) return '{}';
@@ -399,13 +413,15 @@ export const statisticsService = {
 };
 
 /**
- * Хук для отслеживания текущей сессии
+ * Хук-трекер сессии с учётом чистого времени ответов
  */
 export class SessionTracker {
   private session: SessionStats | null = null;
   private startTime: number = 0;
   private questions: QuestionAttempt[] = [];
   private section: SectionType;
+  private lastActivityAt: number = 0;
+  private activeMs: number = 0;
 
   constructor(section: SectionType, mode: 'learning' | 'trainer' | 'exam') {
     this.section = section;
@@ -421,13 +437,11 @@ export class SessionTracker {
       incorrectAnswers: 0,
       accuracy: 0,
       avgTimePerQuestion: 0,
+      activeSeconds: 0,
       questions: [],
     };
   }
 
-  /**
-   * Запись ответа на вопрос
-   */
   recordAnswer(
     questionId: number,
     ticket: number,
@@ -437,11 +451,22 @@ export class SessionTracker {
   ): void {
     if (!this.session) return;
 
-    // Нормализуем ответы к массивам для сравнения
+    const now = Date.now();
+
+    // Чистое время: суммируем только интервалы между ответами <= 5 минут
+    if (this.lastActivityAt > 0) {
+      const gap = now - this.lastActivityAt;
+      if (gap <= ACTIVE_GAP_MS) {
+        this.activeMs += gap;
+      }
+    } else {
+      this.activeMs += FIRST_ANSWER_BASE_SECONDS * 1000;
+    }
+    this.lastActivityAt = now;
+
     const userAnswersArray = Array.isArray(userAnswer) ? userAnswer : [userAnswer];
     const correctAnswersArray = Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer];
 
-    // Сравниваем массивы (порядок не важен)
     const sortedUser = [...userAnswersArray].sort((a, b) => a - b);
     const sortedCorrect = [...correctAnswersArray].sort((a, b) => a - b);
     const isCorrect = sortedUser.length === sortedCorrect.length &&
@@ -454,7 +479,7 @@ export class SessionTracker {
       isCorrect,
       userAnswer,
       correctAnswer,
-      timestamp: Date.now(),
+      timestamp: now,
       timeSpent,
     };
 
@@ -473,34 +498,26 @@ export class SessionTracker {
     );
   }
 
-  /**
-   * Завершение сессии и сохранение статистики
-   */
   finish(): void {
     if (!this.session) return;
 
     this.session.endTime = Date.now();
-    const totalTime = (this.session.endTime - this.session.startTime) / 1000;
+    const activeSeconds = Math.max(1, Math.round(this.activeMs / 1000));
+    this.session.activeSeconds = activeSeconds;
     this.session.avgTimePerQuestion = Math.round(
-      totalTime / Math.max(1, this.session.totalQuestions)
+      activeSeconds / Math.max(1, this.session.totalQuestions)
     );
 
     statisticsService.recordSession(this.session);
-    console.log('📊 [SessionTracker] Session finished:', this.session);
   }
 
-  /**
-   * Отмена сессии (не сохранять)
-   */
   cancel(): void {
     this.session = null;
     this.questions = [];
-    console.log('📊 [SessionTracker] Session cancelled');
+    this.lastActivityAt = 0;
+    this.activeMs = 0;
   }
 
-  /**
-   * Получение текущей статистики сессии
-   */
   getStats(): SessionStats | null {
     return this.session;
   }
