@@ -1,9 +1,9 @@
 /**
  * LearningResults — результаты обучения
- * 
- * @description Отображение результатов после завершения сессии
- * @author el-bez Team
- * @version 1.0.0
+ *
+ * @description Итог текущей страницы: знаменатель — фактическое число
+ * вопросов страницы, а не константа 10.
+ * @version 1.1.0
  */
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,7 +24,8 @@ export function LearningResults({
 }: LearningResultsProps) {
   if (!isComplete) return null;
 
-  const percentage = Math.round((stats.correct / totalQuestions) * 100);
+  const denominator = Math.max(0, totalQuestions);
+  const percentage = denominator > 0 ? Math.round((stats.correct / denominator) * 100) : 0;
 
   return (
     <Card className="mt-8 bg-gradient-to-br from-green-50 to-blue-50 border-green-200">
@@ -33,20 +34,18 @@ export function LearningResults({
           <Trophy className="w-16 h-16 text-yellow-500 mx-auto mb-4" />
 
           <h2 className="text-2xl font-bold text-slate-900 mb-2">
-            {currentPage === totalPages ? "Сессия завершена!" : "Вы ответили на все вопросы текущей страницы."}
+            {currentPage === totalPages ? 'Сессия завершена!' : 'Вы ответили на все вопросы текущей страницы.'}
           </h2>
 
           <p className="text-slate-600 mb-6">
-            Правильных ответов: {stats.correct} из {totalQuestions} ({percentage}%)
+            Правильных ответов: {stats.correct} из {denominator} ({percentage}%)
           </p>
 
-          {/* Прогресс бар результата */}
           <div className="max-w-md mx-auto mb-6">
             <Progress value={percentage} className="h-3" />
           </div>
 
           <div className="flex justify-center gap-4 flex-wrap">
-            {/* Кнопка сохранения в PDF */}
             <Button
               onClick={onSaveToPDF}
               size="lg"
