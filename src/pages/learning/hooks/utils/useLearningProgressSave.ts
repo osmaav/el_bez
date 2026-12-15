@@ -1,10 +1,11 @@
 /**
  * useLearningProgressSave — сохранение прогресса обучения
  *
- * @description Пишет состояние страницы только после загрузки прогресса
- * и только для непустого набора вопросов: исключает затирание сохранённых
- * ответов пустым состоянием при маунте/перезагрузке. Дедуплицирует записи.
- * @version 3.0.0
+ * @description Debounce 500 мс, пропуск пустых/полностью-null состояний,
+ * дедупликация, очистка таймера, логирование ошибок.
+ * Ключ страницы — currentPage (корректно при активном фильтре).
+ * isLoaded опционален (по умолчанию true): до загрузки прогресса запись запрещена.
+ * @version 3.1.0
  */
 
 import { useEffect, useRef } from 'react';
@@ -24,10 +25,12 @@ interface UseLearningProgressSaveOptions {
   isComplete: boolean;
   currentPage: number;
   userId?: string;
-  saveProgress: (page: number, state: SavedPagePayload) => void;
+  saveProgress: (page: number, state: SavedPagePayload) => void | Promise<void>;
   questionsPerPage: number;
-  isLoaded: boolean;
+  isLoaded?: boolean;
 }
+
+const DEBOUNCE_MS = 500;
 
 export function useLearningProgressSave({
   currentQuestions,
@@ -38,17 +41,25 @@ export function useLearningProgressSave({
   userId,
   saveProgress,
   questionsPerPage,
-  isLoaded,
+  isLoaded = true,
 }: UseLearningProgressSaveOptions): void {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef<Map<number, string>>(new Map());
 
   useEffect(() => {
-    // Прогресс ещё не загружен — писать нечего и нельзя
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    // Прогресс ещё не загружен — писать нельзя
     if (!isLoaded) return;
     // Пустое/неинициализированное состояние не сохраняем
     if (currentQuestions.length === 0) return;
     if (userAnswers.length !== currentQuestions.length) return;
     if (shuffledAnswers.length !== currentQuestions.length) return;
+    // Полностью пустая страница не перезаписывает сохранённые ответы
+    if (userAnswers.every(a => a === null)) return;
 
     const payload: SavedPagePayload = {
       userAnswers,
@@ -59,9 +70,28 @@ export function useLearningProgressSave({
 
     const serialized = JSON.stringify(payload);
     if (lastSavedRef.current.get(currentPage) === serialized) return;
-    lastSavedRef.current.set(currentPage, serialized);
 
-    saveProgress(currentPage, payload);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      lastSavedRef.current.set(currentPage, serialized);
+      try {
+        const result = saveProgress(currentPage, payload);
+        if (result && typeof (result as Promise<void>).catch === 'function') {
+          (result as Promise<void>).catch(err => {
+            console.error('Ошибка сохранения прогресса обучения:', err);
+          });
+        }
+      } catch (err) {
+        console.error('Ошибка сохранения прогресса обучения:', err);
+      }
+    }, DEBOUNCE_MS);
+
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
   }, [
     isLoaded,
     currentQuestions,
