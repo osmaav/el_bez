@@ -244,8 +244,8 @@ describe('useLearningProgressSave', () => {
     });
   });
 
-  describe('Вычисление страницы', () => {
-      it('должен использовать currentPage как ключ страницы (корректно при активном фильтре)', () => {
+    describe('Вычисление страницы', () => {
+    it('должен использовать currentPage как ключ страницы (корректно при активном фильтре)', () => {
       const saveProgress = createMockSaveProgress();
 
       const questionsWithIds: Question[] = [
@@ -272,11 +272,11 @@ describe('useLearningProgressSave', () => {
       expect(saveProgress).toHaveBeenCalledWith(1, expect.any(Object));
     });
 
-    it('должен вычислять страницу на основе ID первого вопроса', () => {
+    it('не должен вычислять ключ страницы по ID вопросов при разреженной выборке', () => {
       const saveProgress = createMockSaveProgress();
 
       const questionsWithIds: Question[] = [
-        { ...mockQuestions[0], id: 21 }, // Вопрос 21 = страница 3
+        { ...mockQuestions[0], id: 21 }, // ID из «третьей» страницы полного списка
         { ...mockQuestions[1], id: 22 },
       ];
 
@@ -285,7 +285,7 @@ describe('useLearningProgressSave', () => {
         userAnswers: [0, 1],
         shuffledAnswers: [[0, 1, 2], [0, 1, 2]],
         isComplete: false,
-        currentPage: 1,
+        currentPage: 2, // страница отфильтрованной выборки
         userId: 'test-user',
         saveProgress,
         questionsPerPage: 10,
@@ -296,7 +296,8 @@ describe('useLearningProgressSave', () => {
         vi.advanceTimersByTime(500);
       });
 
-      expect(saveProgress).toHaveBeenCalledWith(3, expect.any(Object));
+      // Ключ — страница навигации, а не производная от ID
+      expect(saveProgress).toHaveBeenCalledWith(2, expect.any(Object));
     });
   });
 
