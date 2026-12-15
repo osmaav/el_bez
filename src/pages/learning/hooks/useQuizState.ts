@@ -1,12 +1,14 @@
 /**
- * useQuizState — хук для управления состоянием викторины (оптимизированный)
+ * useQuizState — хук для управления состоянием викторины
  *
- * @description Управление вопросами, ответами, перемешиванием
- * @author el-bez Team
- * @version 3.0.0 (Оптимизированная версия)
+ * @description Управление вопросами, ответами, перемешиванием.
+ * savedStates — только seed при смене страницы/набора вопросов,
+ * не источник живой синхронизации: исключает эхо
+ * «ответ -> сохранение -> savedStates -> реинициализация -> сброс выбора».
+ * @version 4.0.0
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import type { Question } from '@/types';
 import { shuffleArray } from '../utils/shuffle';
 import { useQuizStats } from './utils';
@@ -61,6 +63,15 @@ export function useQuizState({
     isComplete: false,
   });
 
+  // Зеркало сохранённых состояний: читается только в момент инициализации
+  const savedStatesRef = useRef(savedStates);
+  useEffect(() => {
+    savedStatesRef.current = savedStates;
+  }, [savedStates]);
+
+  // Ключ последней инициализации: страница + состав вопросов
+  const initKeyRef = useRef<string | null>(null);
+
   // Вычисление статистики через отдельный хук
   const stats = useQuizStats({
     questions: quizState.currentQuestions,
@@ -77,15 +88,22 @@ export function useQuizState({
       .slice(startIndex, startIndex + questionsPerPage)
       .map(q => ({ ...q, question: q.text, answers: q.options }));
 
-    const savedState = savedStates?.[currentPage];
     const currentQuestionIds = selected.map(q => q.id);
+    const initKey = `${currentPage}:${currentQuestionIds.join(',')}`;
+
+    // Страница и набор вопросов не менялись — живое состояние не трогаем
+    if (initKeyRef.current === initKey) return;
+    initKeyRef.current = initKey;
+
+    const savedState = savedStatesRef.current?.[currentPage];
 
     if (savedState && savedState.questionIds) {
-      const questionsMatch = savedState.questionIds.length === currentQuestionIds.length &&
+      const questionsMatch =
+        savedState.questionIds.length === currentQuestionIds.length &&
         savedState.questionIds.every((id, idx) => id === currentQuestionIds[idx]);
 
       if (questionsMatch) {
-        // Те же вопросы - восстанавливаем состояние полностью
+        // Те же вопросы — восстанавливаем состояние полностью
         setQuizStateState({
           currentQuestions: selected,
           shuffledAnswers: savedState.shuffledAnswers,
@@ -96,27 +114,20 @@ export function useQuizState({
         return;
       }
 
-      // Вопросы изменились (например после фильтра) - восстанавливаем ответы по ID
-      console.log('🔍 [useQuizState] Вопрос IDs не совпадает, восстановление по ID...');
-      
+      // Вопросы изменились (например после фильтра) — восстанавливаем ответы по ID
       const restoredUserAnswers: (number | number[] | null)[] = [];
       const restoredShuffledAnswers: number[][] = [];
 
       selected.forEach((q, idx) => {
-        // Ищем этот вопрос в сохранённых questionIds
         const savedIndex = savedState.questionIds?.indexOf(q.id);
 
         if (savedIndex !== undefined && savedIndex !== -1 && savedState.userAnswers[savedIndex] !== null) {
-          // Нашли ответ для этого вопроса
           restoredUserAnswers[idx] = savedState.userAnswers[savedIndex];
           restoredShuffledAnswers[idx] = savedState.shuffledAnswers[savedIndex];
-          console.log(`  ✅ Вопрос ${q.id}: ответ восстановлен (индекс ${savedIndex})`);
         } else {
-          // Ответа нет - создаём новый shuffled
           restoredUserAnswers[idx] = null;
           const answerCount = q.answers?.length || q.options?.length || 2;
           restoredShuffledAnswers[idx] = shuffleArray([...Array(answerCount).keys()]);
-          console.log(`  ⚪ Вопрос ${q.id}: ответ не найден`);
         }
       });
 
@@ -143,13 +154,13 @@ export function useQuizState({
       isComplete: false,
       questionIds: currentQuestionIds,
     });
-  }, [questions, currentPage, questionsPerPage, isLoaded, savedStates]);
+  }, [questions, currentPage, questionsPerPage, isLoaded]);
 
   useEffect(() => {
     initializeQuestions();
   }, [initializeQuestions]);
 
-  // Сбрасываем отображение источников ТОЛЬКО при смене страницы
+  // Сброс раскрытых источников только при смене страницы
   useEffect(() => {
     hideAllSources();
   }, [currentPage, hideAllSources]);
@@ -188,16 +199,22 @@ export function useQuizState({
       .slice(startIndex, startIndex + questionsPerPage)
       .map(q => ({ ...q, question: q.text, answers: q.options }));
 
+    const currentQuestionIds = selected.map(q => q.id);
+
     const shuffledAnswers = selected.map((q) => {
       const answerCount = q.answers?.length || 4;
       return shuffleArray([...Array(answerCount).keys()]);
     });
+
+    // Помечаем страницу инициализированной, чтобы эффект не перезаписал сброс снимком
+    initKeyRef.current = `${currentPage}:${currentQuestionIds.join(',')}`;
 
     setQuizStateState({
       currentQuestions: selected,
       shuffledAnswers,
       userAnswers: new Array(selected.length).fill(null),
       isComplete: false,
+      questionIds: currentQuestionIds,
     });
   }, [questions, currentPage, questionsPerPage]);
 
