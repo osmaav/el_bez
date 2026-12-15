@@ -1,11 +1,9 @@
 /**
  * useQuizState — хук для управления состоянием викторины
  *
- * @description Управление вопросами, ответами, перемешиванием.
- * savedStates — только seed при смене страницы/набора вопросов,
- * не источник живой синхронизации: исключает эхо
- * «ответ -> сохранение -> savedStates -> реинициализация -> сброс выбора».
- * @version 4.0.0
+ * @description savedStates — только seed при смене страницы/набора вопросов.
+ * Поддерживает legacy-снимки без questionIds (позиционное восстановление).
+ * @version 4.1.0
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
@@ -63,23 +61,19 @@ export function useQuizState({
     isComplete: false,
   });
 
-  // Зеркало сохранённых состояний: читается только в момент инициализации
   const savedStatesRef = useRef(savedStates);
   useEffect(() => {
     savedStatesRef.current = savedStates;
   }, [savedStates]);
 
-  // Ключ последней инициализации: страница + состав вопросов
   const initKeyRef = useRef<string | null>(null);
 
-  // Вычисление статистики через отдельный хук
   const stats = useQuizStats({
     questions: quizState.currentQuestions,
     userAnswers: quizState.userAnswers,
     shuffledAnswers: quizState.shuffledAnswers,
   });
 
-  // Инициализация вопросов
   const initializeQuestions = useCallback(() => {
     if (questions.length === 0 || !isLoaded) return;
 
@@ -91,19 +85,19 @@ export function useQuizState({
     const currentQuestionIds = selected.map(q => q.id);
     const initKey = `${currentPage}:${currentQuestionIds.join(',')}`;
 
-    // Страница и набор вопросов не менялись — живое состояние не трогаем
     if (initKeyRef.current === initKey) return;
     initKeyRef.current = initKey;
 
     const savedState = savedStatesRef.current?.[currentPage];
 
-    if (savedState && savedState.questionIds) {
-      const questionsMatch =
-        savedState.questionIds.length === currentQuestionIds.length &&
-        savedState.questionIds.every((id, idx) => id === currentQuestionIds[idx]);
+    if (savedState) {
+      const savedIds = savedState.questionIds;
+      const questionsMatch = savedIds
+        ? savedIds.length === currentQuestionIds.length &&
+          savedIds.every((id, idx) => id === currentQuestionIds[idx])
+        : savedState.userAnswers.length === currentQuestionIds.length;
 
       if (questionsMatch) {
-        // Те же вопросы — восстанавливаем состояние полностью
         setQuizStateState({
           currentQuestions: selected,
           shuffledAnswers: savedState.shuffledAnswers,
@@ -114,14 +108,13 @@ export function useQuizState({
         return;
       }
 
-      // Вопросы изменились (например после фильтра) — восстанавливаем ответы по ID
       const restoredUserAnswers: (number | number[] | null)[] = [];
       const restoredShuffledAnswers: number[][] = [];
 
       selected.forEach((q, idx) => {
-        const savedIndex = savedState.questionIds?.indexOf(q.id);
+        const savedIndex = savedIds ? savedIds.indexOf(q.id) : idx;
 
-        if (savedIndex !== undefined && savedIndex !== -1 && savedState.userAnswers[savedIndex] !== null) {
+        if (savedIndex !== -1 && savedState.userAnswers[savedIndex] !== null) {
           restoredUserAnswers[idx] = savedState.userAnswers[savedIndex];
           restoredShuffledAnswers[idx] = savedState.shuffledAnswers[savedIndex];
         } else {
@@ -141,7 +134,6 @@ export function useQuizState({
       return;
     }
 
-    // Создаём новое состояние
     const shuffledAnswers = selected.map((q) => {
       const answerCount = q.answers?.length || q.options?.length || 2;
       return shuffleArray([...Array(answerCount).keys()]);
@@ -160,12 +152,10 @@ export function useQuizState({
     initializeQuestions();
   }, [initializeQuestions]);
 
-  // Сброс раскрытых источников только при смене страницы
   useEffect(() => {
     hideAllSources();
   }, [currentPage, hideAllSources]);
 
-  // Обработка выбора ответа
   const handleAnswerSelect = useCallback((questionIndex: number, answerIndex: number | number[]) => {
     setQuizStateState(prevState => {
       const newAnswers = [...prevState.userAnswers];
@@ -192,7 +182,6 @@ export function useQuizState({
     });
   }, []);
 
-  // Сброс викторины
   const resetQuiz = useCallback(() => {
     const startIndex = (currentPage - 1) * questionsPerPage;
     const selected = questions
@@ -206,7 +195,6 @@ export function useQuizState({
       return shuffleArray([...Array(answerCount).keys()]);
     });
 
-    // Помечаем страницу инициализированной, чтобы эффект не перезаписал сброс снимком
     initKeyRef.current = `${currentPage}:${currentQuestionIds.join(',')}`;
 
     setQuizStateState({
