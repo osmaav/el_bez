@@ -1,52 +1,79 @@
 /**
- * useLearningGlobalProgress - Хук для вычисления глобального прогресса
- * 
- * @description Вычисление общего прогресса обучения по всем страницам
- * @author el-bez Team
- * @version 1.0.0
+ * useLearningGlobalProgress — глобальный прогресс по разделу
+ *
+ * @description Отвеченные вопросы считаются по ID, поэтому активный фильтр
+ * не подмешивает в числитель ответы страниц, отсутствующих в выборке.
+ * @version 2.0.0
  */
 
 import { useMemo } from 'react';
 import type { Question } from '@/types';
 
-interface UseLearningGlobalProgressOptions {
-  /** Сохранённые состояния */
-  savedStates: Record<number, { userAnswers: (number | null)[] }>;
-  /** Отфильтрованные вопросы */
-  filteredQuestions: Question[];
+export interface SavedPageState {
+  userAnswers: (number | number[] | null)[];
+  questionIds?: number[];
 }
 
-interface UseLearningGlobalProgressReturn {
-  /** Количество отвеченных вопросов */
+export interface GlobalProgress {
   answered: number;
-  /** Общее количество вопросов */
   total: number;
-  /** Процент прогресса */
   percentage: number;
 }
 
-/**
- * Хук для вычисления глобального прогресса обучения
- */
+interface UseLearningGlobalProgressOptions {
+  savedStates: Record<number, SavedPageState>;
+  filteredQuestions: Question[];
+  /** Полный список раздела: fallback для старых сохранений без questionIds */
+  questions?: Question[];
+  questionsPerPage?: number;
+}
+
 export function useLearningGlobalProgress({
   savedStates,
   filteredQuestions,
-}: UseLearningGlobalProgressOptions): UseLearningGlobalProgressReturn {
+  questions,
+  questionsPerPage = 10,
+}: UseLearningGlobalProgressOptions): GlobalProgress {
   return useMemo(() => {
-    let totalAnswered = 0;
-    Object.values(savedStates).forEach((state: { userAnswers: (number | null)[] }) => {
-      state.userAnswers.forEach((answer: number | null) => {
-        if (answer !== null) totalAnswered++;
-      });
-    });
+    const total = filteredQuestions.length;
+    if (total === 0) return { answered: 0, total: 0, percentage: 0 };
 
-    const totalQuestions = filteredQuestions.length;
-    return {
-      answered: totalAnswered,
-      total: totalQuestions,
-      percentage: totalQuestions > 0 ? Math.round((totalAnswered / totalQuestions) * 100) : 0,
-    };
-  }, [savedStates, filteredQuestions.length]);
+    // questionId -> отвечен; страницы по возрастанию,
+    // более позднее сохранение перезаписывает раннее (учитывает сброс прогресса)
+    const answeredById = new Map<number, boolean>();
+
+    const pages = Object.keys(savedStates)
+      .map(Number)
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+
+    for (const page of pages) {
+      const state = savedStates[page];
+      if (!state?.userAnswers) continue;
+
+      const ids =
+        state.questionIds ??
+        questions
+          ?.slice((page - 1) * questionsPerPage, page * questionsPerPage)
+          .map(q => q.id);
+
+      if (!ids) continue;
+
+      state.userAnswers.forEach((answer, idx) => {
+        const id = ids[idx];
+        if (id !== undefined) answeredById.set(id, answer !== null);
+      });
+    }
+
+    const answered = filteredQuestions.reduce(
+      (acc, q) => acc + (answeredById.get(q.id) === true ? 1 : 0),
+      0,
+    );
+
+    const percentage = Math.max(0, Math.min(100, Math.round((answered / total) * 100)));
+
+    return { answered, total, percentage };
+  }, [savedStates, filteredQuestions, questions, questionsPerPage]);
 }
 
 export default useLearningGlobalProgress;
