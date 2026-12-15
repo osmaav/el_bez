@@ -4,7 +4,8 @@ import { loadQuestionsForSection, saveUserState } from '@/services/questionServi
 import { AuthContext } from '@/context/AuthContext';
 import { SessionTracker } from '@/services/statisticsService';
 import { checkAnswer } from '@/utils/answerValidator';
-import { SECTIONS } from '@/constants/sections';
+import { SECTIONS, NON_INDUSTRIAL_SECTIONS } from '@/constants/sections';
+
 
 export interface AppContextType {
   // Навигация
@@ -92,9 +93,9 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentSection, setCurrentSectionState] = useState<SectionType>(() => {
     if (typeof window !== 'undefined') {
       const savedSection = localStorage.getItem(STORAGE_KEY_SECTION) as SectionType | null;
-      const validSections = ['1254-19', '1255-19', '1256-19', '1257-20', '1258-20', '1259-21', '1547-6', '1260-23', '1494-2', '1495-2', '1496-2', '1497-6', '1498-6', '1499-6', '1500-2', '1501-2'];
-      if (savedSection && validSections.includes(savedSection)) {
-        return savedSection;
+      // Проверяем, есть ли в массиве объект с id === savedSection
+      if (savedSection && NON_INDUSTRIAL_SECTIONS.some((section) => section.id === savedSection)) {
+       return savedSection;
       }
     }
     return '1258-20'; // По умолчанию IV группа

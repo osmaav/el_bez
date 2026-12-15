@@ -46,7 +46,7 @@ export const AttemptHistory: React.FC<AttemptHistoryProps> = ({ sessions }) => {
   };
 
   const getSectionLabel = (section: SectionType) => {
-    return section === '1256-19' ? 'ЭБ 1256.19 (III гр.)' : 'ЭБ 1258.20 (IV гр.)';
+    return section === '1498-6' ? 'ЭБ 1498.6 (IV гр.)' : 'ЭБ 1498.9 (IV гр.)';
   };
 
   return (

@@ -3,12 +3,15 @@
  *
  * @description Выпадающее меню с группами разделов
  * @author el-bez Team
- * @version 1.0.0
+ * @version 1.0.1 секции получаю загрузкой из констант
  */
 
 import type { SectionType } from '@/types';
-import { User, Factory, Gauge } from 'lucide-react';
-import { SECTIONS } from '@/constants/sections';
+import { User, 
+  // Factory, 
+  // Gauge 
+} from 'lucide-react';
+import { SECTIONS, NON_INDUSTRIAL_SECTIONS as BASE_NON_INDUSTRIAL_SECTIONS  } from '@/constants/sections';
 
 interface SectionInfoWithActive {
   id: SectionType;
@@ -32,17 +35,17 @@ const createExtendedSections = (sections: typeof SECTIONS): SectionInfoWithActiv
   }));
 };
 
-const INDUSTRIAL_SECTIONS = createExtendedSections(
-  SECTIONS.filter(s => ['1254-19', '1255-19', '1256-19', '1257-20', '1258-20', '1259-21', '1547-6', '1260-23'].includes(s.id))
-);
+// const INDUSTRIAL_SECTIONS = createExtendedSections(
+//   BASE_INDUSTRIAL_SECTIONS
+// );
 
 const NON_INDUSTRIAL_SECTIONS = createExtendedSections(
-  SECTIONS.filter(s => ['1494-2', '1495-2', '1496-2', '1497-6', '1498-6', '1499-6', '1500-6', '1501-2'].includes(s.id))
+  BASE_NON_INDUSTRIAL_SECTIONS
 );
 
-const LABORATORY_SECTIONS = createExtendedSections(
-  SECTIONS.filter(s => ['1364-9', '1365-11', '1366-15'].includes(s.id))
-);
+// const LABORATORY_SECTIONS = createExtendedSections(
+//   BASE_LABORATORY_SECTIONS
+// );
 
 const SECTION_GROUPS: SectionGroup[] = [
   {
@@ -50,16 +53,16 @@ const SECTION_GROUPS: SectionGroup[] = [
     icon: User,
     sections: NON_INDUSTRIAL_SECTIONS,
   },
-  {
-    title: 'Промышленные',
-    icon: Factory,
-    sections: INDUSTRIAL_SECTIONS,
-  },
-  {
-    title: 'ЭЛ.ТЕХ. ЛАБОРАТОРИИ',
-    icon: Gauge,
-    sections: LABORATORY_SECTIONS,
-  },
+  // {
+  //   title: 'Промышленные',
+  //   icon: Factory,
+  //   sections: INDUSTRIAL_SECTIONS,
+  // },
+  // {
+  //   title: 'ЭЛ.ТЕХ. ЛАБОРАТОРИИ',
+  //   icon: Gauge,
+  //   sections: LABORATORY_SECTIONS,
+  // },
 ];
 
 interface SectionMenuProps {

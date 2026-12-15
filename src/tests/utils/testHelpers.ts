@@ -33,12 +33,12 @@ export const createMockQuestions = (count: number): Question[] => {
 };
 
 /**
- * Актуальное количество вопросов по разделам (из Firebase на 2026.03.13)
+ * Актуальное количество вопросов по разделам (из Firebase на 2026.12.15)
  * Эти данные должны обновляться при изменении количества вопросов в Firebase
  */
 export const QUESTIONS_BY_SECTION: Partial<Record<SectionType, number>> = {
-  '1256-19': 250,  // III группа до 1000 В
-  '1258-20': 310,  // IV группа до 1000 В
+  '1498-6': 100, // IV группа до 1000 В
+  '1498-9': 75,  // IV группа до 1000 В
 };
 
 /**
@@ -130,10 +130,10 @@ export const pressKey = async (key: string) => {
 /**
  * Константы для тестов
  */
-export const TEST_SECTIONS: SectionType[] = ['1256-19', '1258-20'];
+export const TEST_SECTIONS: SectionType[] = ['1498-6', '1498-9'];
 
 export const TEST_PAGES = ['theory', 'learning', 'trainer', 'exam', 'statistics'] as const;
 
 export const TEST_QUESTION_COUNT = 10;
 
-export const TEST_TICKET_COUNT = 25;
+export const TEST_TICKET_COUNT = 10;

@@ -3,7 +3,7 @@
  *
  * @description Единый источник истины для всех разделов электробезопасности
  * @author el-bez Team
- * @version 2.0.0 (использует типы из @/types)
+ * @version 2.0.1 (добавил 1498.9 версия вопросов с 01.09.2026г, остальные сделал неактивными)
  */
 
 import type { SectionInfo, SectionType, SectionGroup } from '@/types';
@@ -74,57 +74,64 @@ export const NON_INDUSTRIAL_SECTIONS: SectionInfo[] = [
   {
     id: '1494-2',
     name: 'ЭБ 1494.2',
-    description: 'II группа до 1000 В (непромышленные)',
+    description: 'II группа до 1000 В',
     totalQuestions: 0,
     totalTickets: 0
   },
   {
     id: '1495-2',
     name: 'ЭБ 1495.2',
-    description: 'II группа до и выше 1000 В (непромышленные)',
-    totalQuestions: 60,
+    description: 'II группа до и выше 1000 В',
+    totalQuestions: 0, //60,
     totalTickets: 6
   },
   {
     id: '1496-2',
     name: 'ЭБ 1496.2',
-    description: 'III группа до 1000 В (непромышленные)',
-    totalQuestions: 90,
+    description: 'III группа до 1000 В',
+    totalQuestions: 0, //90,
     totalTickets: 9
   },
   {
     id: '1497-6',
     name: 'ЭБ 1497.6',
-    description: 'III группа до и выше 1000 В (непромышленные)',
-    totalQuestions: 80,
+    description: 'III группа до и выше 1000 В',
+    totalQuestions: 0, //80,
     totalTickets: 8
   },
   {
     id: '1498-6',
     name: 'ЭБ 1498.6',
-    description: 'IV группа до 1000 В (непромышленные)',
+    description: 'IV группа до 1000 В',
     totalQuestions: 100,
+    totalTickets: 10
+  },
+  {
+    id: '1498-9',
+    name: 'ЭБ 1498.9',
+    description: 'IV группа до 1000 В (2026 г.)',
+    totalQuestions: 75,
     totalTickets: 10
   },
   {
     id: '1499-6',
     name: 'ЭБ 1499.6',
-    description: 'IV группа до и выше 1000 В (непромышленные)',
-    totalQuestions: 100,
+    description: 'IV группа до и выше 1000 В',
+    totalQuestions: 0, //100,
     totalTickets: 10
   },
   {
     id: '1500-6',
     name: 'ЭБ 1500.6',
-    description: 'V группа до 1000 В (непромышленные)',
-    totalQuestions: 120,
+    description: 'V группа до 1000 В',
+    totalQuestions: 0, //120,
     totalTickets: 12
   },
   {
     id: '1501-2',
     name: 'ЭБ 1501.2',
-    description: 'V группа до и выше 1000 В (непромышленные)',
-    totalQuestions: 120,
+    description: 'V группа до и выше 1000 В',
+    totalQuestions: 0, //120,
     totalTickets: 12
   }
 ];
@@ -135,21 +142,21 @@ export const LABORATORY_SECTIONS: SectionInfo[] = [
     id: '1364-9',
     name: 'ЭБ 1364.9',
     description: 'III группа до и выше 1000 В (ЭТЛ)',
-    totalQuestions: 290,
+    totalQuestions: 0, //290,
     totalTickets: 29
   },
   {
     id: '1365-11',
     name: 'ЭБ 1365.11',
     description: 'IV группа до и выше 1000 В (ЭТЛ)',
-    totalQuestions: 410,
+    totalQuestions: 0, //410,
     totalTickets: 41
   },
   {
     id: '1366-15',
     name: 'ЭБ 1366.15',
     description: 'V группа до и выше 1000 В (ЭТЛ)',
-    totalQuestions: 450,
+    totalQuestions: 0, //450,
     totalTickets: 45
   }
 ];
