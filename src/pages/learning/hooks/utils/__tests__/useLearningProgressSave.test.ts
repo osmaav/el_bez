@@ -302,7 +302,7 @@ describe('useLearningProgressSave', () => {
   });
 
   describe('Очистка таймера', () => {
-    it('должен очищать таймер при размонтировании', () => {
+    it('должен сбрасывать отложенное сохранение при размонтировании', () => {
       const saveProgress = createMockSaveProgress();
       const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout');
 
@@ -317,17 +317,11 @@ describe('useLearningProgressSave', () => {
         questionsPerPage: 10,
       }));
 
-      // Размонтируем до того как debounce истёк
       unmount();
 
-      // Проматываем время
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-
-      // Таймер должен был быть очищен (хотя бы один раз)
+      // Таймер отменён, но отложенные данные записаны синхронно
       expect(clearTimeoutSpy).toHaveBeenCalled();
-      expect(saveProgress).not.toHaveBeenCalled();
+      expect(saveProgress).toHaveBeenCalledTimes(1);
       clearTimeoutSpy.mockRestore();
     });
 

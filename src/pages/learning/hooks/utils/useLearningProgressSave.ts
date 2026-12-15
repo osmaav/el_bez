@@ -1,14 +1,13 @@
 /**
  * useLearningProgressSave — сохранение прогресса обучения
  *
- * @description Debounce 500 мс, пропуск пустых/полностью-null состояний,
- * дедупликация, очистка таймера, логирование ошибок.
- * Ключ страницы — currentPage (корректно при активном фильтре).
- * isLoaded опционален (по умолчанию true): до загрузки прогресса запись запрещена.
- * @version 3.1.0
+ * @description Debounce 500 мс с принудительным flush при смене контекста
+ * (страница/раздел) и при размонтировании: ответы не теряются при быстрых
+ * переходах. Пустые состояния не перезаписывают сохранённые ответы.
+ * @version 3.2.0
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Question } from '@/types';
 
 export interface SavedPagePayload {
@@ -28,6 +27,8 @@ interface UseLearningProgressSaveOptions {
   saveProgress: (page: number, state: SavedPagePayload) => void | Promise<void>;
   questionsPerPage: number;
   isLoaded?: boolean;
+  /** Токен контекста сохранения (раздел): смена вызывает flush отложенной записи */
+  sectionToken?: string;
 }
 
 const DEBOUNCE_MS = 500;
@@ -42,9 +43,23 @@ export function useLearningProgressSave({
   saveProgress,
   questionsPerPage,
   isLoaded = true,
+  sectionToken = '',
 }: UseLearningProgressSaveOptions): void {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef<Map<number, string>>(new Map());
+  const mountedRef = useRef(true);
+  const contextTokenRef = useRef('');
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
+
+  const contextToken = `${sectionToken}:${currentPage}`;
+
+  // Layout-эффект обновляет токен ДО cleanup отложенной записи
+  useLayoutEffect(() => {
+    contextTokenRef.current = contextToken;
+  }, [contextToken]);
 
   useEffect(() => {
     if (timerRef.current) {
@@ -52,13 +67,10 @@ export function useLearningProgressSave({
       timerRef.current = null;
     }
 
-    // Прогресс ещё не загружен — писать нельзя
     if (!isLoaded) return;
-    // Пустое/неинициализированное состояние не сохраняем
     if (currentQuestions.length === 0) return;
     if (userAnswers.length !== currentQuestions.length) return;
     if (shuffledAnswers.length !== currentQuestions.length) return;
-    // Полностью пустая страница не перезаписывает сохранённые ответы
     if (userAnswers.every(a => a === null)) return;
 
     const payload: SavedPagePayload = {
@@ -71,8 +83,7 @@ export function useLearningProgressSave({
     const serialized = JSON.stringify(payload);
     if (lastSavedRef.current.get(currentPage) === serialized) return;
 
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
+    const write = () => {
       lastSavedRef.current.set(currentPage, serialized);
       try {
         const result = saveProgress(currentPage, payload);
@@ -84,12 +95,20 @@ export function useLearningProgressSave({
       } catch (err) {
         console.error('Ошибка сохранения прогресса обучения:', err);
       }
+    };
+
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      write();
     }, DEBOUNCE_MS);
 
     return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
+      if (!timerRef.current) return;
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+      // Unmount или смена контекста (раздел/страница) — пишем сразу
+      if (!mountedRef.current || contextTokenRef.current !== contextToken) {
+        write();
       }
     };
   }, [
@@ -102,6 +121,7 @@ export function useLearningProgressSave({
     userId,
     saveProgress,
     questionsPerPage,
+    contextToken,
   ]);
 }
 

@@ -1,15 +1,15 @@
 /**
  * LearningResults — результаты обучения
  *
- * @description Итог текущей страницы: знаменатель — фактическое число
- * вопросов страницы, а не константа 10.
- * @version 1.1.0
+ * @description Итог текущей страницы. На последней странице кнопка
+ * «Завершить» фиксирует сессию в статистике без окна подтверждения.
+ * @version 1.2.0
  */
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Trophy, Download, ChevronRight } from 'lucide-react';
+import { Trophy, Download, ChevronRight, Flag } from 'lucide-react';
 import type { LearningResultsProps } from '../types';
 
 export function LearningResults({
@@ -57,7 +57,8 @@ export function LearningResults({
 
             {currentPage === totalPages ? (
               <Button onClick={onReset} size="lg" className="gap-2">
-                Новая сессия
+                <Flag className="w-5 h-5" />
+                Завершить
               </Button>
             ) : (
               <Button onClick={onNextPage} size="lg" className="gap-2">

@@ -174,6 +174,7 @@ export function LearningSection() {
     saveProgress,
     questionsPerPage: QUESTIONS_PER_SESSION,
     isLoaded,
+    sectionToken: currentSection,
   });
 
   // Хук глобального прогресса
@@ -253,6 +254,16 @@ export function LearningSection() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }, [nextPage]);
+
+  // Завершение сессии с последней страницы: статистика + старт новой сессии
+  const handleFinish = useCallback(() => {
+    finishSession();          // дописывает сессию в статистику, если ещё не зафиксирована
+    clearProgress();
+    resetPage();
+    resetQuiz();
+    setResetCounter(c => c + 1);
+    success('Сессия завершена', 'Результат записан в статистику');
+  }, [finishSession, clearProgress, resetPage, resetQuiz, success]);
 
   // Хук автоматического ответа (отладка, скрыто)
   useLearningAutoAnswer({
@@ -341,7 +352,7 @@ export function LearningSection() {
             stats={stats}
             totalQuestions={pageQuestionCount}
             onSaveToPDF={handleSaveToPDF}
-            onReset={handleReset}
+            onReset={handleFinish}
             onNextPage={handleResultsNextPage}
           />
 
