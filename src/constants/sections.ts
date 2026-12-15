@@ -100,16 +100,9 @@ export const NON_INDUSTRIAL_SECTIONS: SectionInfo[] = [
     totalTickets: 8
   },
   {
-    id: '1498-6',
-    name: 'ЭБ 1498.6',
-    description: 'IV группа до 1000 В',
-    totalQuestions: 100,
-    totalTickets: 10
-  },
-  {
     id: '1498-9',
     name: 'ЭБ 1498.9',
-    description: 'IV группа до 1000 В (2026 г.)',
+    description: 'IV группа до 1000 В',
     totalQuestions: 75,
     totalTickets: 10
   },

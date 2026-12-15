@@ -45,7 +45,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         return savedSection;
       }
     }
-    return '1498-6'; // По умолчанию IV группа
+    return '1498-9'; // По умолчанию IV группа
   });
 
   // Обновляем setCurrentPage для сохранения в localStorage и Firestore

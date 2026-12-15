@@ -37,7 +37,7 @@ export const createMockQuestions = (count: number): Question[] => {
  * Эти данные должны обновляться при изменении количества вопросов в Firebase
  */
 export const QUESTIONS_BY_SECTION: Partial<Record<SectionType, number>> = {
-  '1498-6': 100, // IV группа до 1000 В
+  // '1498-6': 100, // IV группа до 1000 В
   '1498-9': 75,  // IV группа до 1000 В
 };
 
@@ -130,7 +130,7 @@ export const pressKey = async (key: string) => {
 /**
  * Константы для тестов
  */
-export const TEST_SECTIONS: SectionType[] = ['1498-6', '1498-9'];
+export const TEST_SECTIONS: SectionType[] = ['1498-9'];
 
 export const TEST_PAGES = ['theory', 'learning', 'trainer', 'exam', 'statistics'] as const;
 

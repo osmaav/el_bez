@@ -16,8 +16,8 @@ const calculateProgress = (answered: number, total: number): number => {
 };
 
 describe('LearningSection', () => {
-  const SECTION_1498_6: SectionType = '1498-6';
-  const totalQuestions = getSectionTotalQuestions(SECTION_1498_6);
+  const SECTION_1498_9: SectionType = '1498-9';
+  const totalQuestions = getSectionTotalQuestions(SECTION_1498_9);
 
   describe('Math', () => {
     describe('calculateProgress', () => {
@@ -55,9 +55,9 @@ describe('LearningSection', () => {
           expect(calculateProgress(0, 0)).toBe(0);
         });
 
-        // it('должен работать с большими числами', () => {
-        //   expect(calculateProgress(100, totalQuestions)).toBe(100);
-        // });
+        it('должен работать с большими числами', () => {
+          expect(calculateProgress(75, totalQuestions)).toBe(100);
+        });
 
         it('должен работать с нечётными числами', () => {
           const result = calculateProgress(7, 13);
@@ -75,9 +75,9 @@ describe('LearningSection', () => {
           expect(calculateProgress(7, 10)).toBe(70);
         });
 
-        // it('должен считать прогресс для 75 вопросов из 100', () => {
-        //   expect(calculateProgress(75, totalQuestions)).toBe(75);
-        // });
+        it('должен считать прогресс для 38 вопросов из 75', () => {
+          expect(calculateProgress(38, totalQuestions)).toBe(51);
+        });
       });
     });
   });

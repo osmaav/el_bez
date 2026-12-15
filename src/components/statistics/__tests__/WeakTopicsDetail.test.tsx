@@ -110,7 +110,7 @@ describe('WeakTopicsDetail', () => {
     });
 
     it('должен показывать название раздела и описание', () => {
-      const weakTopics1498 = [createWeakTopic(1, 50, '1498-6')];
+      const weakTopics1498 = [createWeakTopic(1, 50, '1498-9')];
       const { rerender } = render(<WeakTopicsDetail weakTopics={weakTopics1498} />);
       //
       // // Название раздела и описание отображаются в span
@@ -127,7 +127,7 @@ describe('WeakTopicsDetail', () => {
       //const weakTopics1498 = [createWeakTopic(1, 50, '1498-6')];
       rerender(<WeakTopicsDetail weakTopics={weakTopics1498} />);
 
-      expect(screen.getByText(/ЭБ 1498\.6/)).toBeInTheDocument();
+      expect(screen.getByText(/ЭБ 1498/)).toBeInTheDocument();
       expect(screen.getByText(/\(IV группа до 1000 В\)/)).toBeInTheDocument();
     });
 
