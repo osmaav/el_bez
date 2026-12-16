@@ -185,24 +185,24 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setFilterVersion(v => v + 1);
   }, [currentSection]);
 
-  // Загрузка настроек фильтра при первой инициализации
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const filterKey = `elbez_question_filter_${currentSection}`;
-    const stored = localStorage.getItem(filterKey);
-
-    if (stored) {
-      try {
-        const settings = JSON.parse(stored);
-        setFilterHiddenQuestionIdsState(settings.hiddenQuestionIds || []);
-        setFilterExcludeKnown(settings.excludeKnown || false);
-        setFilterExcludeWeak(settings.excludeWeak || false);
-      } catch (error) {
-        console.error('❌ [AppContext] Error loading filter settings:', error);
-      }
-    }
-  }, [currentSection]);
+  // // Загрузка настроек фильтра при первой инициализации
+  // useEffect(() => {
+  //   if (typeof window === 'undefined') return;
+  //
+  //   const filterKey = `elbez_question_filter_${currentSection}`;
+  //   const stored = localStorage.getItem(filterKey);
+  //
+  //   if (stored) {
+  //     try {
+  //       const settings = JSON.parse(stored);
+  //       setFilterHiddenQuestionIdsState(settings.hiddenQuestionIds || []);
+  //       setFilterExcludeKnown(settings.excludeKnown || false);
+  //       setFilterExcludeWeak(settings.excludeWeak || false);
+  //     } catch (error) {
+  //       console.error('❌ [AppContext] Error loading filter settings:', error);
+  //     }
+  //   }
+  // }, [currentSection]);
 
   // Тренажер состояние
   const [trainerQuestions, setTrainerQuestions] = useState<Question[]>([]);

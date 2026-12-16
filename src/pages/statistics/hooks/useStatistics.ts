@@ -10,7 +10,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { statisticsService, STATS_UPDATED_EVENT } from '@/services/statisticsService';
+import { statisticsService, STATS_UPDATED_EVENT, bindStatisticsUser, hydrateStatisticsFromCloud } from '@/services/statisticsService';
 import type { UserStatistics, SectionType } from '@/types';
 import { toast as sonnerToast } from 'sonner';
 
