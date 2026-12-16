@@ -32,6 +32,14 @@ export function normalizeSectionKey(key: string): string {
     .replace(/-+/g, '-');
 }
 
+export const STATS_UPDATED_EVENT = 'elbez:stats-updated';
+
+function notifyStatsUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(STATS_UPDATED_EVENT, { detail: { at: Date.now() } }));
+  }
+}
+
 function mergeSectionStats(target: SectionStats, source: SectionStats): SectionStats {
   return {
     ...target,

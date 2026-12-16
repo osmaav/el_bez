@@ -1,9 +1,9 @@
 /**
- * useSessionTracker - Хук для работы с SessionTracker в обучении
+ * useSessionTracker - трекер захода обучения
  *
- * @description Одна сессия = один непрерывный заход раздела:
- * трекер живёт между страницами, завершается на «Завершить», сбросах,
- * смене раздела и размонтировании вкладки.
+ * @description Один трекер на заход раздела: живёт между страницами,
+ * завершается с записью в статистику при «Завершить», полном сбросе,
+ * смене раздела и размонтировании вкладки (уход в «Статистику» и др.).
  * @version 3.0.0
  */
 
@@ -53,7 +53,7 @@ export function useSessionTracker({
     sessionTrackerRef.current = null;
   }, []);
 
-  // Один трекер на заход: смена ключа (раздел/сброс) закрывает старый
+  // Новый заход: смена ключа (раздел/сброс) закрывает предыдущий с записью
   useEffect(() => {
     if (!sessionKey || questions.length === 0) return;
     if (lastKeyRef.current === sessionKey) return;
@@ -62,18 +62,13 @@ export function useSessionTracker({
     sessionTrackerRef.current = new SessionTracker(currentSection, 'learning');
   }, [sessionKey, currentSection, questions.length, closeTracker]);
 
-  // Уход с вкладки: фиксируем заход в статистике
+  // Уход с вкладки «Обучение»: заход фиксируется в статистике до монтирования статистики
   useEffect(() => () => {
     closeTracker('finish');
   }, [closeTracker]);
 
-  const finishSession = useCallback(() => {
-    closeTracker('finish');
-  }, [closeTracker]);
-
-  const cancelSession = useCallback(() => {
-    closeTracker('cancel');
-  }, [closeTracker]);
+  const finishSession = useCallback(() => closeTracker('finish'), [closeTracker]);
+  const cancelSession = useCallback(() => closeTracker('cancel'), [closeTracker]);
 
   const handleAnswerWithTracking = useCallback((
     questionIndex: number,
@@ -109,7 +104,8 @@ export function useSessionTracker({
       );
     }
 
-    // Дозапись неполных множественных ответов при завершении страницы
+    // Дозапись неполных множественных ответов при завершении страницы;
+    // сам заход НЕ завершаем — он продолжается на следующих страницах
     const newUserAnswers = [...userAnswers];
     newUserAnswers[questionIndex] = answerIndex;
     const allAnswered = newUserAnswers.every((a) =>
@@ -138,7 +134,6 @@ export function useSessionTracker({
           sessionTrackerRef.current?.recordAnswer(q.id, q.ticket, shuffledIdx, correctAns, 0);
         }
       });
-      // Сессию НЕ завершаем: заход продолжается на следующих страницах
     }
   }, [currentQuestions, userAnswers, shuffledAnswers, onAnswerSelect]);
 
