@@ -32,8 +32,6 @@ export function normalizeSectionKey(key: string): string {
     .replace(/-+/g, '-');
 }
 
-export const STATS_UPDATED_EVENT = 'elbez:stats-updated';
-
 function notifyStatsUpdated(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(STATS_UPDATED_EVENT, { detail: { at: Date.now() } }));
@@ -91,11 +89,7 @@ function migrateStats(stats: UserStatistics): { stats: UserStatistics; changed: 
   return { stats, changed };
 }
 
-function notifyStatsUpdated(): void {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(STATS_UPDATED_EVENT, { detail: { at: Date.now() } }));
-  }
-}
+
 
 /** Максимальный межответный интервал, считаемый «активным» временем */
 const ACTIVE_GAP_MS = 5 * 60 * 1000;
