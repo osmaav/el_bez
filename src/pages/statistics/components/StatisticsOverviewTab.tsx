@@ -1,9 +1,10 @@
 /**
  * StatisticsOverviewTab - Вкладка обзора статистики
  *
- * @description Диаграмма результатов, календарь активности (посуточная
- * агрегация считается чисто от statistics.sessions), сессии и баннер фильтра.
- * Карточки, график прогресса, разделы и слабые темы рендерит страница.
+ * @description Диаграмма результатов, календарь активности (считается чисто
+ * от statistics.sessions), результаты по сессиям и баннер фильтра билетов.
+ * Карточки обзора, график прогресса по сессиям, список разделов и слабые
+ * темы рендерит страница из useStatisticsData — дублей здесь нет.
  * @version 2.1.0
  */
 
@@ -17,7 +18,7 @@ import {
 } from '@/components/statistics/StatisticsCharts';
 import { Eye } from 'lucide-react';
 
-/** Посуточная агрегация без обращения к localStorage */
+/** Посуточная агрегация без обращения к localStorage в рендере */
 function buildDailyActivity(sessions: SessionStats[], days: number): DailyActivity[] {
   const activityMap: Record<string, DailyActivity> = {};
   const now = new Date();
@@ -54,7 +55,6 @@ export function StatisticsOverviewTab({
   isFilterActive,
   onResetFilter,
 }: StatisticsOverviewTabProps) {
-  // Зависимость statistics используется напрямую — пересчёт только при её смене
   const dailyActivity = useMemo(
     () => buildDailyActivity(statistics.sessions, 90),
     [statistics],

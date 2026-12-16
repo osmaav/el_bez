@@ -1,14 +1,16 @@
 /**
  * useStatistics — хук для управления статистикой
  *
- * @description Загрузка, экспорт, очистка статистики
- * @author el-bez Team
- * @version 1.0.0
+ * @description Загрузка, экспорт, очистка статистики.
+ * Подписка на elbez:stats-updated: завершение сессии в «Обучении»/
+ * «Тренажёре»/«Экзамене» и кнопка «Очистить» обновляют снимок даже
+ * когда вкладка статистики скрыта.
+ * @version 1.2.0
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { statisticsService } from '@/services/statisticsService';
+import { statisticsService, STATS_UPDATED_EVENT } from '@/services/statisticsService';
 import type { UserStatistics, SectionType } from '@/types';
 import { toast as sonnerToast } from 'sonner';
 
@@ -34,14 +36,21 @@ export function useStatistics(): UseStatisticsReturn {
   const loadStatistics = useCallback(async () => {
     const userId = user?.id || 'anonymous';
     let stats = statisticsService.load(userId);
-
     if (!stats) {
       stats = statisticsService.initialize(userId);
     }
-
     setStatistics(stats);
     setIsLoading(false);
   }, [user]);
+
+  // Мгновенное обновление при записи/очистке статистики из любого режима.
+  useEffect(() => {
+    const handleStatsUpdated = () => {
+      loadStatistics();
+    };
+    window.addEventListener(STATS_UPDATED_EVENT, handleStatsUpdated);
+    return () => window.removeEventListener(STATS_UPDATED_EVENT, handleStatsUpdated);
+  }, [loadStatistics]);
 
   // Экспорт статистики
   const handleExport = useCallback(() => {
