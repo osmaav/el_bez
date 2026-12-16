@@ -1,6 +1,7 @@
-import React, { createContext, useState, useCallback, useEffect, useRef, useContext } from 'react';
+import React, { createContext, useState, useCallback, useEffect, useRef, useContext, useMemo } from 'react';
 import type { Question, Ticket, TestStats, PageType, SectionType, SectionInfo } from '@/types';
 import { loadQuestionsForSection, saveUserState } from '@/services/questionService';
+import { questionFilterService } from '@/services/questionFilterService';
 import { AuthContext } from '@/context/AuthContext';
 import { SessionTracker } from '@/services/statisticsService';
 import { checkAnswer } from '@/utils/answerValidator';
@@ -67,6 +68,9 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_KEY_PAGE = 'elbez_current_page';
 const STORAGE_KEY_SECTION = 'elbez_current_section';
 
+/** Раздел по умолчанию (используется тестами для ключа фильтра) */
+export const DEFAULT_SECTION: SectionType = '1498-9';
+
 // Кэш для вопросов по разделам
 const questionsCache: Map<SectionType, Question[]> = new Map();
 
@@ -98,7 +102,7 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
        return savedSection;
       }
     }
-    return '1498-9'; // По умолчанию IV группа
+    return DEFAULT_SECTION; // По умолчанию IV группа
   });
 
   // Обновляем setCurrentPage для сохранения в localStorage и Firestore
@@ -130,10 +134,56 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Фильтр вопросов (единый для Обучения и Тренажёра)
-  const [filterHiddenQuestionIds, setFilterHiddenQuestionIdsState] = useState<number[]>([]);
-  const [filterExcludeKnown, setFilterExcludeKnown] = useState(false);
-  const [filterExcludeWeak, setFilterExcludeWeak] = useState(false);
+  // Фильтр вопросов (единый для Обучения и Тренажёра).
+  // Источник истины — localStorage через questionFilterService;
+  // контекст хранит версию снимка: чтение в useMemo, запись в сеттерах.
+  const [filterVersion, setFilterVersion] = useState(0);
+
+  const filterSnapshot = useMemo(() => ({
+    version: filterVersion,
+    settings: questionFilterService.getSettings(currentSection),
+  }), [currentSection, filterVersion]);
+
+  const filterHiddenQuestionIds = filterSnapshot.settings.hiddenQuestionIds;
+  const filterExcludeKnown = filterSnapshot.settings.excludeKnown;
+  const filterExcludeWeak = filterSnapshot.settings.excludeWeak;
+
+  // Вычисляем активность фильтра
+  const isFilterActive =
+    filterHiddenQuestionIds.length > 0 || filterExcludeKnown || filterExcludeWeak;
+
+  // Сеттер с сохранением в localStorage (синхронизация между секциями)
+  const setFilterHiddenQuestionIds = useCallback((ids: number[]) => {
+    const settings = questionFilterService.getSettings(currentSection);
+    questionFilterService.saveSettings({
+      ...settings,
+      hiddenQuestionIds: ids,
+      section: currentSection,
+    });
+    setFilterVersion(v => v + 1);
+  }, [currentSection]);
+
+  // Сеттер excludeKnown с сохранением в localStorage
+  const setFilterExcludeKnown = useCallback((exclude: boolean) => {
+    const settings = questionFilterService.getSettings(currentSection);
+    questionFilterService.saveSettings({
+      ...settings,
+      excludeKnown: exclude,
+      section: currentSection,
+    });
+    setFilterVersion(v => v + 1);
+  }, [currentSection]);
+
+  // Сеттер excludeWeak с сохранением в localStorage
+  const setFilterExcludeWeak = useCallback((exclude: boolean) => {
+    const settings = questionFilterService.getSettings(currentSection);
+    questionFilterService.saveSettings({
+      ...settings,
+      excludeWeak: exclude,
+      section: currentSection,
+    });
+    setFilterVersion(v => v + 1);
+  }, [currentSection]);
 
   // Загрузка настроек фильтра при первой инициализации
   useEffect(() => {
@@ -151,46 +201,6 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (error) {
         console.error('❌ [AppContext] Error loading filter settings:', error);
       }
-    }
-  }, [currentSection]);
-
-  // Вычисляем активность фильтра
-  const isFilterActive = filterHiddenQuestionIds.length > 0 || filterExcludeKnown || filterExcludeWeak;
-
-  // Сеттер с сохранением в localStorage
-  const setFilterHiddenQuestionIds = useCallback((ids: number[]) => {
-    setFilterHiddenQuestionIdsState(ids);
-    // Сохраняем в localStorage для синхронизации между секциями
-    if (typeof window !== 'undefined') {
-      const key = `elbez_question_filter_${currentSection}`;
-      const stored = localStorage.getItem(key);
-      const settings = stored ? JSON.parse(stored) : { excludeKnown: false, excludeWeak: false, hiddenQuestionIds: [] };
-      settings.hiddenQuestionIds = ids;
-      localStorage.setItem(key, JSON.stringify(settings));
-    }
-  }, [currentSection]);
-
-  // Сеттер excludeKnown с сохранением в localStorage
-  const setFilterExcludeKnownWithStorage = useCallback((exclude: boolean) => {
-    setFilterExcludeKnown(exclude);
-    if (typeof window !== 'undefined') {
-      const key = `elbez_question_filter_${currentSection}`;
-      const stored = localStorage.getItem(key);
-      const settings = stored ? JSON.parse(stored) : { excludeKnown: false, excludeWeak: false, hiddenQuestionIds: [] };
-      settings.excludeKnown = exclude;
-      localStorage.setItem(key, JSON.stringify(settings));
-    }
-  }, [currentSection]);
-
-  // Сеттер excludeWeak с сохранением в localStorage
-  const setFilterExcludeWeakWithStorage = useCallback((exclude: boolean) => {
-    setFilterExcludeWeak(exclude);
-    if (typeof window !== 'undefined') {
-      const key = `elbez_question_filter_${currentSection}`;
-      const stored = localStorage.getItem(key);
-      const settings = stored ? JSON.parse(stored) : { excludeKnown: false, excludeWeak: false, hiddenQuestionIds: [] };
-      settings.excludeWeak = exclude;
-      localStorage.setItem(key, JSON.stringify(settings));
     }
   }, [currentSection]);
 
@@ -488,9 +498,9 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
       filterHiddenQuestionIds,
       setFilterHiddenQuestionIds,
       filterExcludeKnown,
-      setFilterExcludeKnown: setFilterExcludeKnownWithStorage,
+      setFilterExcludeKnown,
       filterExcludeWeak,
-      setFilterExcludeWeak: setFilterExcludeWeakWithStorage,
+      setFilterExcludeWeak,
       isFilterActive,
       // Тренажер
       trainerQuestions,

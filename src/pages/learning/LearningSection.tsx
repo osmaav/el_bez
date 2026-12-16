@@ -269,6 +269,10 @@ export function LearningSection() {
     currentPage,
   });
 
+  useEffect(() => {
+    bindStatisticsUser(user?.id);
+  }, [user?.id]);
+
   // Обработка открытия фильтра
   const handleFilterClick = useCallback(() => {
     setIsFilterModalOpen(true);
@@ -295,10 +299,6 @@ export function LearningSection() {
       </div>
     );
   }
-
-  useEffect(() => {
-    bindStatisticsUser(user?.id);
-  }, [user?.id]);
 
   return (
     <>

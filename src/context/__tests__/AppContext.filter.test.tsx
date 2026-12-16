@@ -9,7 +9,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider, DEFAULT_SECTION } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { useApp } from '@/hooks/useApp';
 
@@ -50,7 +50,7 @@ const useFilterTest = () => {
 };
 
 describe('AppContext - Фильтр вопросов', () => {
-  const storageKey = 'elbez_question_filter_1258-20';
+  const storageKey = `elbez_question_filter_${DEFAULT_SECTION}`;
 
   beforeEach(() => {
     localStorage.clear();
@@ -216,7 +216,7 @@ describe('AppContext - Фильтр вопросов', () => {
     it('должен сохранять настройки в localStorage с ключом раздела', async () => {
       const { result } = renderHook(() => useFilterTest(), { wrapper });
 
-      // Настраиваем 1258-20
+      // Настраиваем 
       await act(async () => {
         result.current.setFilterHiddenQuestionIds([1, 2]);
       });
@@ -226,8 +226,8 @@ describe('AppContext - Фильтр вопросов', () => {
       });
 
       // Проверяем localStorage
-      const settings1258 = JSON.parse(localStorage.getItem('elbez_question_filter_1258-20')!);
-      expect(settings1258.hiddenQuestionIds).toEqual([1, 2]);
+      const settings = JSON.parse(localStorage.getItem(storageKey)!);
+      expect(settings.hiddenQuestionIds).toEqual([1, 2]);
     });
   });
 

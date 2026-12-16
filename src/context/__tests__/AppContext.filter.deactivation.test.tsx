@@ -9,7 +9,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider, DEFAULT_SECTION } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { useApp } from '@/hooks/useApp';
 
@@ -46,7 +46,7 @@ const useFilterTest = () => {
 };
 
 describe('Деактивация фильтра (Regression Bug Fix)', () => {
-  const storageKey = 'elbez_question_filter_1258-20';
+  const storageKey = `elbez_question_filter_${DEFAULT_SECTION}`;
 
   beforeEach(() => {
     localStorage.clear();

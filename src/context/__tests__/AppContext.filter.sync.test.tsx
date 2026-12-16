@@ -9,7 +9,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider, DEFAULT_SECTION } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { useApp } from '@/hooks/useApp';
 
@@ -50,7 +50,7 @@ const useFilterTest = () => {
 };
 
 describe('Синхронизация фильтра между секциями (Обучение ↔ Тренажёр)', () => {
-  const storageKey = 'elbez_question_filter_1258-20';
+  const storageKey = `elbez_question_filter_${DEFAULT_SECTION}`;
 
   beforeEach(() => {
     localStorage.clear();
@@ -67,7 +67,7 @@ describe('Синхронизация фильтра между секциями 
         excludeKnown: true,
         excludeWeak: false,
         hiddenQuestionIds: [7, 14, 21],
-        section: '1258-20',
+        section: `${DEFAULT_SECTION}`,
       }));
 
       // Создаём хук (симуляция загрузки страницы)
@@ -211,7 +211,7 @@ describe('Синхронизация фильтра между секциями 
     it('должен сохранять настройки с ключом раздела в localStorage', async () => {
       const { result } = renderHook(() => useFilterTest(), { wrapper });
 
-      // Настраиваем фильтр для 1258-20
+      // Настраиваем фильтр
       await act(async () => {
         result.current.setFilterHiddenQuestionIds([1, 2]);
         result.current.setFilterExcludeKnown(true);
@@ -221,15 +221,15 @@ describe('Синхронизация фильтра между секциями 
         expect(result.current.filterHiddenQuestionIds).toEqual([1, 2]);
       });
 
-      // Проверяем localStorage для 1258-20
-      const settings1258 = JSON.parse(localStorage.getItem('elbez_question_filter_1258-20')!);
-      expect(settings1258.hiddenQuestionIds).toEqual([1, 2]);
-      expect(settings1258.excludeKnown).toBe(true);
+      // Проверяем localStorage
+      const settings = JSON.parse(localStorage.getItem(storageKey)!);
+      expect(settings.hiddenQuestionIds).toEqual([1, 2]);
+      expect(settings.excludeKnown).toBe(true);
     });
 
     it('должен загружать настройки из localStorage при инициализации', async () => {
       // Сохраняем настройки заранее
-      localStorage.setItem('elbez_question_filter_1258-20', JSON.stringify({
+      localStorage.setItem(storageKey, JSON.stringify({
         excludeKnown: true,
         excludeWeak: false,
         hiddenQuestionIds: [1, 2, 3],
