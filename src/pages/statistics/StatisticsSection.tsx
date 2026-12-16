@@ -5,7 +5,7 @@
  * Обзор собран из мемоизированных селекторов useStatisticsData:
  * карточки, график по сериям сессий, список разделов с fallback-именем,
  * карточка слабых тем с билетами и попытками.
- * @version 4.0.0 (Обзор на мемоизированных селекторах)
+ * @version 4.2.0 (Обзор на мемоизированных селекторах)
  */
 
 import React from 'react';
@@ -13,8 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertCircle } from 'lucide-react';
-
-// Замена 1: импорт хука восстановлен (был закомментирован при живом вызове)
 import { useStatistics } from './hooks';
 import type { StatisticsTab } from './hooks';
 import { useTicketFilter } from '@/hooks/useTicketFilter';
@@ -145,26 +143,30 @@ export const StatisticsSection: React.FC = () => {
               ? { gridTemplateColumns: `repeat(${totalTabs}, minmax(0, 1fr))` }
               : undefined
           }
-        >          <TabsTrigger value="overview">Обзор</TabsTrigger>
+        >
+          <TabsTrigger value="overview">Обзор</TabsTrigger>
           {activeSectionIds.map((sectionId) => (
             <TabsTrigger key={sectionId} value={sectionId}>
-              {SECTIONS.find(s => s.id === sectionId)?.name || sectionId}
+              {SECTIONS.find(section => section.id === sectionId)?.name || sectionId}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        {/* Общий обзор */}
+        {/* Обзор */}
         <TabsContent value="overview" className="space-y-6">
-          {/* Замена 3: карточки обзора, «Время обучения» = formatDuration + подпись «N сессий» */}
           <StatisticsOverviewCards
+            /* Всего сессий */
             totalSessions={data.totalSessions}
+            /* Вопросов отвечено */
             totalQuestions={data.totalQuestions}
+            /* Точность */
             overallAccuracy={data.overallAccuracy}
+            /* Время обучения */
             totalTimeSeconds={data.totalTimeSeconds}
           />
 
           <div className="grid gap-6 lg:grid-cols-2">
-            {/* Замена 4: «Прогресс обучения» — точка на сессию, подсказка с датой */}
+            {/* Прогресс обучения — точка на сессию, подсказка с датой */}
             <Card>
               <CardHeader>
                 <CardTitle>Прогресс обучения</CardTitle>
@@ -175,7 +177,7 @@ export const StatisticsSection: React.FC = () => {
               </CardContent>
             </Card>
 
-            {/* Замена 5: «Прогресс по разделам» — fallback-имя вместо сырого ключа */}
+            {/* Прогресс по разделам */}
             <Card>
               <CardHeader>
                 <CardTitle>Прогресс по разделам</CardTitle>
@@ -187,14 +189,14 @@ export const StatisticsSection: React.FC = () => {
             </Card>
           </div>
 
-          {/* Замена 6: блок «Отличная работа!» / слабые темы с билетами и попытками */}
+          {/* Отличная работа! / слабые темы с билетами и попытками */}
           <WeakTopicsCard
             topics={data.weakTopics}
             activeTickets={activeTickets}
             onFilterByTicket={handleFilterByTicket}
           />
 
-          {/* Календарь активности, результаты сессий и фильтр билетов — прежний компонент */}
+          {/* Календарь активности, результаты сессий и фильтр билетов */}
           <StatisticsOverviewTab
             statistics={statistics}
             activeTickets={activeTickets}
@@ -204,7 +206,7 @@ export const StatisticsSection: React.FC = () => {
           />
         </TabsContent>
 
-        {/* Разделы */}
+        {/* Результаты - по сессиям */}
         {activeSectionIds.map((sectionId) => {
           const sectionStats = statistics.sections[sectionId];
           return (

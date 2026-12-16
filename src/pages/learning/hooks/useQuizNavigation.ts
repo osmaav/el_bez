@@ -74,11 +74,11 @@ export function useQuizNavigation({
   }, [currentPage, storageKey]);
 
   useEffect(() => {
-  const raf = requestAnimationFrame(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  return () => cancelAnimationFrame(raf);
-}, [currentPage]);
+    const raf = requestAnimationFrame(() => {
+     window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [currentPage]);
 
   const canGoPrev = currentPage > 1;
   const canGoNext = currentPage < totalPages;

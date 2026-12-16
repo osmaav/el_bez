@@ -27,9 +27,8 @@ function AppContent() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navigation />
       <main className="flex-grow">
-        {/* key={currentSection} заставляет компонент пересоздаваться при смене раздела */}
-        {currentPage === 'learning' && <LearningSection key={currentSection} />}
         {currentPage === 'theory' && <TheorySection />}
+        {currentPage === 'learning' && <LearningSection key={currentSection} />}
         {currentPage === 'trainer' && <TrainerSection />}
         {currentPage === 'exam' && <ExamSection />}
         {currentPage === 'statistics' && <StatisticsSection />}

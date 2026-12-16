@@ -5,7 +5,7 @@
  * Подписка на elbez:stats-updated: завершение сессии в «Обучении»/
  * «Тренажёре»/«Экзамене» и кнопка «Очистить» обновляют снимок даже
  * когда вкладка статистики скрыта.
- * @version 1.2.0
+ * @version 2.0.0
  */
 
 import { useState, useCallback, useEffect } from 'react';
@@ -35,7 +35,11 @@ export function useStatistics(): UseStatisticsReturn {
   // Загрузка статистики
   const loadStatistics = useCallback(async () => {
     const userId = user?.id || 'anonymous';
+    bindStatisticsUser(userId);
     let stats = statisticsService.load(userId);
+    if (!stats) {
+      stats = await hydrateStatisticsFromCloud(userId);
+    }
     if (!stats) {
       stats = statisticsService.initialize(userId);
     }

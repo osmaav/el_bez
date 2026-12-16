@@ -6,17 +6,55 @@ import type {
   DailyActivity,
   SectionType,
 } from '@/types';
+import { db, isFirebaseReady } from '@/lib/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+const USER_STATES_COLLECTION = 'user_states';
+let cloudUserId: string | null = null;
 
 const STORAGE_KEY = 'elbez_user_statistics';
 const SESSIONS_STORAGE_KEY = 'elbez_sessions';
 export const STATS_UPDATED_EVENT = 'elbez:stats-updated';
 
+/** Привязка пользователя для облачного сохранения статистики */
+export function bindStatisticsUser(userId?: string | null): void {
+  cloudUserId = userId ?? null;
+}
+
+async function persistStatisticsCloud(stats: UserStatistics | null): Promise<void> {
+  if (!cloudUserId || !isFirebaseReady()) return;
+  try {
+    await setDoc(
+      doc(db, USER_STATES_COLLECTION, cloudUserId),
+      { statistics: stats, updatedAt: Date.now() },
+      { merge: true }
+    );
+  } catch (error) {
+    console.error('📊 [StatisticsService] Ошибка облачного сохранения:', error);
+  }
+}
+
+/** Гидратация из Firestore, если локально пусто или облако свежее */
+export async function hydrateStatisticsFromCloud(userId?: string | null): Promise<UserStatistics | null> {
+  const uid = userId ?? cloudUserId;
+  if (!uid || !isFirebaseReady()) return null;
+  try {
+    const snap = await getDoc(doc(db, USER_STATES_COLLECTION, uid));
+    const cloud = snap.exists() ? (snap.data().statistics as UserStatistics | undefined) : undefined;
+    if (!cloud) return null;
+    const local = statisticsService.load();
+    if (!local || (cloud.updatedAt ?? 0) > (local.updatedAt ?? 0)) {
+      statisticsService.save(cloud);
+      return cloud;
+    }
+    return local;
+  } catch (error) {
+    console.error('📊 [StatisticsService] Ошибка облачной загрузки:', error);
+    return null;
+  }
+}
+
 /** Алиасы исторических ключей разделов: старое имя -> актуальное */
 const SECTION_KEY_ALIASES: Record<string, string> = {
-  'eb-1498-6': '1498-6',
-  '1498_6': '1498-6',
-  '1498.6': '1498-6',
-  'eb-1498-9': '1498-9',
   '1498_9': '1498-9',
   '1498.9': '1498-9',
   // дополняйте факт-переименованиями разделов
@@ -88,8 +126,6 @@ function migrateStats(stats: UserStatistics): { stats: UserStatistics; changed: 
 
   return { stats, changed };
 }
-
-
 
 /** Максимальный межответный интервал, считаемый «активным» временем */
 const ACTIVE_GAP_MS = 5 * 60 * 1000;
@@ -185,6 +221,7 @@ export const statisticsService = {
     stats.sections[session.section] = sectionStats;
 
     this.save(stats);
+    void persistStatisticsCloud(stats);
     notifyStatsUpdated();
   },
 
@@ -404,6 +441,7 @@ export const statisticsService = {
   clear(): void {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(SESSIONS_STORAGE_KEY);
+    void persistStatisticsCloud(null);
     notifyStatsUpdated();
   },
 

@@ -3,14 +3,14 @@
  * 
  * @description Пошаговое изучение вопросов по 10 на странице с сохранением прогресса
  * @author el-bez Team
- * @version 3.0.1 (Refactored)
+ * @version 3.0.2 (Refactored)
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useApp } from '@/hooks/useApp';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
-import { statisticsService } from '@/services/statisticsService';
+import { statisticsService, bindStatisticsUser } from '@/services/statisticsService';
 import { FilterModal } from '@/components/ui/FilterModal';
 import { LoadingModal } from '@/components/ui/loading-modal';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
@@ -142,10 +142,10 @@ export function LearningSection() {
   // Фактическое число вопросов текущей страницы (фильтр/последняя страница)
   const pageQuestionCount = quizState.currentQuestions.length || QUESTIONS_PER_SESSION;
 
-  // Ключ захода: раздел + сбросы, без страницы
+  // Ключ захода: раздел + страница + сбросы
   const sessionKey = useMemo(
-    () => `${currentSection}#${resetCounter}`,
-    [currentSection, resetCounter],
+    () => `${currentSection}:${currentPage}#${resetCounter}`,
+    [currentSection, currentPage, resetCounter],
   );
 
   // Хук SessionTracker
@@ -223,6 +223,8 @@ export function LearningSection() {
       isComplete: false,
       questionIds: newState.questionIds ?? [],
     });
+    // Новый SessionTracker для следующей сессии
+    setResetCounter(c => c + 1);
     success('Страница сброшена', 'Ответы текущей страницы очищены');
   }, [resetQuiz, saveProgress, currentPage, success]);
 
@@ -241,9 +243,9 @@ export function LearningSection() {
   // Переход на следующую страницу из блока результатов с прокруткой к началу
   const handleResultsNextPage = useCallback(() => {
     nextPage();
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    // requestAnimationFrame(() => {
+    //   window.scrollTo({ top: 0, behavior: 'smooth' });
+    // });
   }, [nextPage]);
 
   // Завершение сессии с последней страницы: статистика + старт новой сессии
@@ -293,6 +295,10 @@ export function LearningSection() {
       </div>
     );
   }
+
+  useEffect(() => {
+    bindStatisticsUser(user?.id);
+  }, [user?.id]);
 
   return (
     <>

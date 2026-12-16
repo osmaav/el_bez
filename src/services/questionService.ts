@@ -30,7 +30,7 @@ const USER_STATES_COLLECTION = 'user_states';
 interface QuestionDocument {
   id: number;
   ticket: number;
-  section: string; // '1256-19' или '1258-20'
+  section: string;
   question: string;
   answers: string[];
   correct: number[];
@@ -57,8 +57,7 @@ export interface UserState {
     notifications: boolean;
   };
   learningProgress: {
-    '1256-19'?: LearningProgressState;
-    '1258-20'?: LearningProgressState;
+    '1498-9'?: LearningProgressState;
   };
   updatedAt: Timestamp;
 }

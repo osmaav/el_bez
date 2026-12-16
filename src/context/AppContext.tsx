@@ -82,7 +82,7 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentPage, setCurrentPageState] = useState<PageType>(() => {
     if (typeof window !== 'undefined') {
       const savedPage = localStorage.getItem(STORAGE_KEY_PAGE) as PageType | null;
-      if (savedPage && ['learning', 'theory', 'examples', 'trainer', 'exam'].includes(savedPage)) {
+      if (savedPage && ['theory', 'learning', 'trainer', 'exam', 'statistics'].includes(savedPage)) {
         return savedPage;
       }
     }
@@ -98,7 +98,7 @@ const AppProvider = ({ children }: { children: React.ReactNode }) => {
        return savedSection;
       }
     }
-    return '1258-20'; // По умолчанию IV группа
+    return '1498-9'; // По умолчанию IV группа
   });
 
   // Обновляем setCurrentPage для сохранения в localStorage и Firestore
